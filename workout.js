@@ -747,11 +747,12 @@
     Object.assign(shared, { told: JSON.stringify(mine()), on: now(), no: false }); savePlace();
     if (!same(got.marks, marks)) { marks = got.marks; store.set('wk-marks-v1', marks); fresh(); }
   }
-  // What came in is drawn as soon as the week stands still: never under a swipe or a glide, which it would take back.
-  let due = 0;
+  // What came in is drawn as soon as the week stands still: never under a finger, a swipe or a glide, which it would cut off.
+  let due = 0, stir = -1e9;
+  ['touchstart', 'touchmove', 'scroll'].forEach(n => pager.addEventListener(n, () => { stir = performance.now(); }, { capture: true, passive: true }));
   function fresh() {
     clearTimeout(due); if (!built || run || view === 'end') return; const x = pager.scrollLeft / pw;
-    if (view === 'home' && pw && (Math.abs(x - Math.round(x)) > 0.01 || leaves[cur].getAnimations().length)) due = setTimeout(fresh, 150); else renew(true);
+    if (view === 'home' && pw && (performance.now() - stir < 300 || Math.abs(x - Math.round(x)) > 0.01 || leaves[cur].getAnimations().length)) due = setTimeout(fresh, 150); else renew(true);
   }
   async function sync() {
     if (!shared || !SCHED) return; if (meeting) { once = true; return; }

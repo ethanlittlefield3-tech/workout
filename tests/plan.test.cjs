@@ -13,7 +13,19 @@ test('the week follows the date, Monday to Sunday', () => {
   is.deepEqual(at('2027-03-13'), [11, 'on']); is.deepEqual(at('2027-03-14'), [11, 'on']); is.deepEqual(at('2027-03-15'), [12, 'on']); // clocks change on March 14
 });
 test('before the start it is week 1 to come, after the race the plan is over', () => {
-  is.deepEqual(at('2026-12-24'), [1, 'before']); is.deepEqual(at('2027-03-21'), [12, 'on']); is.deepEqual(at('2027-03-22'), [12, 'after']);
+  is.deepEqual(at('2026-12-20'), [1, 'before']); is.deepEqual(at('2027-03-21'), [12, 'on']); is.deepEqual(at('2027-03-22'), [12, 'after']);
+  const { before, ...bare } = S; is.equal(P.weekAt(bare, '2026-12-24').state, 'before');
+});
+test('the days right before the start have workouts of their own, and are not one of the twelve weeks', () => {
+  for (const d of ['2026-12-21', '2026-12-24', '2026-12-27']) { const w = P.weekAt(S, d); is.deepEqual([w.i, w.of, w.state], [-1, 12, 'lead']); is.equal(w.days, S.before.days); }
+  is.deepEqual(Object.keys(S.before.days), ['thu', 'fri', 'sat', 'sun']); is.equal(S.start, '2026-12-28'); is.equal(S.weeks.length, 12); is.equal(S.weeks[0].days.mon.rest, true);
+});
+test('those workouts are half an hour or so, with nothing to lift, and easier than week 1', () => {
+  const days = Object.values(S.before.days), all = days.flatMap(d => d.blocks), rounds = d => (d.blocks.find(b => b.name === 'Easy run') || {}).rounds;
+  for (const d of days) { is.ok(d.min > 15 && d.min <= 32, d.name + ' ' + d.min); is.ok(d.met > 0); }
+  for (const b of all) { is.ok(!(b.log || []).includes('weight'), b.name); is.ok(!b.max && !b.of, b.name + ' waits for the best set'); }
+  const ran = days.map(rounds).filter(Boolean), first = Object.values(S.weeks[0].days).map(d => rounds({ blocks: [], ...d })).find(Boolean);
+  is.ok(ran.length && ran.every((r, i) => r < first && (!i || r > ran[i - 1])), ran + ' before ' + first);
 });
 test('a file with one repeating week still works', () => is.equal(P.weekAt({ days: { mon: {} } }, '2030-01-01').state, 'on'));
 test('race day is in the plan on March 21', () => is.equal(P.weekAt(S, '2027-03-21').days.sun.blocks[1].miles, 13.1));
@@ -35,7 +47,7 @@ test('sets follow the newest best set in the log, or a stand-in until there is o
 });
 test('every lift, drill, run and stretch has another way to do it', () => {
   const plain = new Set(['Cool-down walk', 'Warm-up walk', 'Stretch', 'Half marathon']);
-  for (const w of [...S.weeks, { days: { r: S.restDay } }]) for (const d of Object.values(w.days)) for (const b of d.blocks || []) for (const x of b.items || [b])
+  for (const w of [...S.weeks, S.before, { days: { r: S.restDay } }]) for (const d of Object.values(w.days)) for (const b of d.blocks || []) for (const x of b.items || [b])
     if (!plain.has(x.name)) { const s = P.swapsFor(S, x.name); is.ok(s && s.length && s.every(p => p.length === 2 && p[0] && p[1]), x.name); }
 });
 test('food: a made-up person, worked out by hand', () => {

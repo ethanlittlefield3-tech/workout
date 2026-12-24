@@ -205,10 +205,29 @@ parts.push(async ok => {
 
 // ---- the plan: the week by the date, other ways to do an exercise, best sets ----
 parts.push(async ok => {
-  let f = await phone({ at: '2026-12-24T09:00:00', plan: real }), { p } = f; const slid = () => p.waitForTimeout(500);
+  let f = await phone({ at: '2026-12-20T09:00:00', plan: real }), { p } = f; const slid = () => p.waitForTimeout(500);
   await f.open();
   ok(await f.title() === 'Legs and jumps' && (await f.text('.page.on .plan')).includes('Week 1 of 12, from Monday, December 28'), 'before the plan starts, its first workout is up, with the day it starts');
   ok(!(await p.textContent('#strip')).includes('Today') && await f.bars('tue') === Array(8).fill('next').join(' '), 'and nothing of it is due or missed yet');
+  await f.c.close();
+
+  // the days right before the start have workouts of their own
+  const lead = real.before.days, bar = (d, c) => Array(d.blocks.length).fill(c).join(' ');
+  f = await phone({ at: '2026-12-24T15:00:00', plan: real }); p = f.p; await f.open(); await f.shot('before');
+  ok(await f.title() === lead.thu.name && (await f.sub()).includes(`about ${lead.thu.min} min`) && await f.text('.page.on .plan') === 'Week 1 of 12 starts Monday, December 28', 'in the days right before the start, today has a workout of its own, and the page says when week 1 starts');
+  ok(await f.bars('thu') === bar(lead.thu, 'open') && await f.bars('sun') === bar(lead.sun, 'next') && await f.bars('mon') === 'dash', 'today is open, the days up to the start are to come, the days before it are nothing');
+  await f.day('tue'); ok(await f.title() === 'Rest day' && (await f.sub()).startsWith('Today: ' + lead.thu.name) && await p.isHidden('#start'), 'a day with nothing planned says what is next and starts nothing');
+  await f.tap('[data-act=info]'); await slid(); ok(await f.text('#info .title') === 'Week 1 of 12' && (await f.text('#wk .sub')).startsWith('Dec 28 to Jan 3') && await p.isDisabled('#earlier') && await p.locator('.wk i.miss, .wk i.open').count() === 0, 'the info page still opens on week 1 of 12, with none of it due');
+  await p.tap('#k-info [data-act=week]'); await slid(); await f.day('thu'); await f.start();
+  for (let i = 0; i < 60 && await p.isVisible('#run'); i++) await f.step('#main');
+  { const l = await f.saved('wk-log-v1'); ok(l.length === 1 && l[0].done && l[0].name === lead.thu.name && l[0].date === '2026-12-24' && l[0].blocks.find(b => b.name === 'Push-ups').sets.length === 3, 'it runs to the end and is in the log, with its push-ups'); }
+  ok(await f.bars('thu') === bar(lead.thu, 'done'), 'and the week shows it was done');
+  const kept = await f.saved('wk-log-v1'); await f.c.close();
+  f = await phone({ at: '2026-12-26T09:00:00', plan: real, keep: { 'wk-log-v1': kept } }); p = f.p; await f.open(); await f.shot('before-saturday');
+  ok(await f.title() === lead.sat.name && await f.bars('thu') === bar(lead.thu, 'done') && await f.bars('fri') === bar(lead.fri, 'miss'), 'on Saturday the days before it are done or missed like any other');
+  await f.c.close();
+  f = await phone({ at: '2026-12-28T06:00:00', plan: real, keep: { 'wk-log-v1': kept } }); p = f.p; await f.open();
+  ok(await f.title() === 'Rest day' && (await f.sub()).startsWith('Tomorrow: Legs and jumps') && await f.text('.page.on .plan') === 'Week 1 of 12' && await f.bars('thu') === bar(real.weeks[0].days.thu, 'next'), 'on December 28 week 1 is there by itself, and what was done before it does not count for it');
   await f.c.close();
 
   const wed = real.weeks[9].days.wed; f = await phone({ at: '2027-03-03T06:00:00', plan: real }); p = f.p; await f.open();
@@ -288,13 +307,13 @@ parts.push(async ok => {
   const sent = await p.evaluate(() => window.sent); ok(sent.includes('Easy stretch') && !/160|body|"lb":|calor/i.test(sent), 'and are never in the log that is sent');
   await f.c.close();
 
-  for (const [w, h] of [[320, 568], [375, 667], [440, 956]]) { // every day of three weeks, the info page and each other way
+  for (const [w, h] of [[320, 568], [375, 667], [440, 956]]) { // every day of four weeks, the info page and each other way
     const wide = [], check = async what => { const x = await p.evaluate(() => { const bad = [...document.querySelectorAll('.page.on *, #info *, #alt *, .face *')].find(e => !e.closest('[hidden]') && e.getClientRects().length && !e.matches('.swap, .swap *') && !e.closest('.ink, #ink') && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)); return bad ? bad.className + ' ' + bad.textContent.slice(0, 40) : document.documentElement.scrollWidth > innerWidth ? 'page' : ''; }); if (x) wide.push(what + ': ' + x); };
-    for (const at of ['2026-12-31T06:00:00', '2027-02-03T06:00:00', '2027-03-18T06:00:00']) {
+    for (const at of ['2026-12-24T15:00:00', '2026-12-31T06:00:00', '2027-02-03T06:00:00', '2027-03-18T06:00:00']) {
       f = await phone({ at, plan: real, w, h, still: true }); p = f.p; await f.open();
       for (const k of ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']) { await f.day(k); await p.waitForTimeout(60); await check(k); }
       await f.tap('[data-act=info]'); await p.waitForTimeout(360); await check('info'); await p.tap('#k-info [data-act=week]'); await p.waitForTimeout(360);
-      await f.day('thu'); await f.start(); await f.step('#skip'); await check('session'); if (w === 320 && at < '2027') await f.shot('small');
+      await f.day('thu'); await f.start(); await f.step('#skip'); await check('session'); if (w === 320 && at < '2026-12-28') await f.shot('small');
       await f.c.close();
     }
     ok(!wide.length, `${w} wide: every day, the info page and a workout fit` + (wide.length ? ' (' + wide.join('; ') + ')' : ''));

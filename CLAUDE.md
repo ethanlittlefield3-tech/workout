@@ -3,7 +3,7 @@
 A personal workout app: schedule, timer and log. Read README.md first.
 
 - This repository is public. No personal information in files or commits, and never a workout log: a backup of the log anywhere needs the owner's yes first.
-- The plan is twelve weeks the owner approved, written in `plan/plan.py` and `plan/words.py`; `schedule.json` is made from them (`python3 plan/plan.py schedule.json`), never edited by hand. Change sets, days or runs only when the owner asks or says yes. A moved day is moved without saying why: the repository is public. A calendar is made from the same script (its second argument), so a changed plan needs that made again too.
+- The plan is twelve weeks the owner approved, written in `plan/plan.py` and `plan/words.py`; `schedule.json` is made from them (`python3 plan/plan.py schedule.json`), never edited by hand. Change sets, days or runs only when the owner asks or says yes. A moved day is moved without saying why: the repository is public. A calendar is made from the same script (its second argument), so a changed plan needs that made again too. The days before week 1 (`before`) are not in it, and never count as a week of the plan.
 - Body numbers (`wk-body-v1`: weight, height, age, sex) stay in the phone's browser: never in the log that is sent or copied, never in this repository, never in a test as anyone's real ones.
 - A best set, a long run and a finished day are found in the log by the block's and the day's name: a renamed exercise starts over.
 - The log on the phone (`wk-log-v1` in localStorage) must survive every update. Keep its key and shape, or convert old entries when reading them.

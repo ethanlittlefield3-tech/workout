@@ -196,7 +196,7 @@
     return '';
   }
   const longDate = s => { const x = noon(s); return `${WD[DAYS[x.getDay()]]}, ${MONTHS[x.getMonth()]} ${x.getDate()}`; };
-  const whichWeek = () => (plan.of < 2 ? SCHED.name || '' : plan.state === 'before' ? `Week 1 of ${plan.of}, from ${longDate(SCHED.start)}` : plan.state === 'after' ? `The ${plan.of} weeks are done` : `Week ${plan.i + 1} of ${plan.of}`);
+  const whichWeek = () => (plan.of < 2 ? SCHED.name || '' : plan.state === 'before' ? `Week 1 of ${plan.of}, from ${longDate(SCHED.start)}` : plan.state === 'lead' ? `Week 1 of ${plan.of} starts ${longDate(SCHED.start)}` : plan.state === 'after' ? `The ${plan.of} weeks are done` : `Week ${plan.i + 1} of ${plan.of}`);
   const SWAP = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 7h13M12.5 3.5 16 7l-3.5 3.5M17 13.5H4M7.500 10 4 13.500 7.500 17"/></svg>';
   const otherWays = name => Plan.swapsFor(SCHED, name);
   function page(d, i) {
@@ -336,7 +336,7 @@
   let body = store.get('wk-body-v1', {}); // what was typed in for the food estimate. It stays on this phone: it is in no log that is sent
   const isLong = b => !!b.miles, longRun = w => ORDER.reduce((a, k) => Math.max(a, ...((w.days[k] || {}).blocks || []).map(b => b.miles || 0)), 0);
   function drawInfo(i) {
-    seen = i; const W = SCHED.weeks || [{ days: plan.days }], far = Math.max(1, ...W.map(longRun)), named = new Set(W.flatMap(w => ORDER.flatMap(k => ((w.days[k] || {}).blocks || []).filter(isLong).map(b => b.name))));
+    seen = Math.max(0, i); const W = SCHED.weeks || [{ days: plan.days }], far = Math.max(1, ...W.map(longRun)), named = new Set(W.flatMap(w => ORDER.flatMap(k => ((w.days[k] || {}).blocks || []).filter(isLong).map(b => b.name))));
     const ran = new Set(log.filter(e => (e.blocks || []).some(b => named.has(b.name) && !b.skipped)).map(e => Plan.weekAt(SCHED, e.date)).filter(w => w.state === 'on').map(w => w.i));
     const state = j => (ran.has(j) ? 'done' : j === plan.i && plan.state === 'on' ? 'open' : j < plan.i || plan.state === 'after' ? 'miss' : 'next');
     infoEl.innerHTML = `<div class="band"><div class="weeks"><div class="sel" aria-hidden="true"></div><div class="cols">${W.map((w, j) => { const m = longRun(w);
@@ -802,7 +802,8 @@
     if (run && !run.paused) pause(); else if (run) flow(0);
   }
   function redraw() { if (view === 'log') drawLog(); if (view === 'info' && !infoEl.contains(document.activeElement)) { drawInfo(plan.i); fitInfo(); } }
-  function renew() { if (!built) begin(); else if (!run) { closeAlt(0, true); drawWeek(built === ymd(new Date()) ? cur : null); redraw(); } }
+  // (the day that is shown stays, unless the new schedule has another week there: then it goes to today)
+  function renew() { if (!built) begin(); else if (!run) { const was = plan.i + plan.state, at = Plan.weekAt(SCHED, ymd(new Date())); closeAlt(0, true); drawWeek(built === ymd(new Date()) && was === at.i + at.state ? cur : null); redraw(); } }
   async function boot() {
     readLog();
     if ($('#top').offsetHeight) document.documentElement.classList.add('old');

@@ -88,6 +88,28 @@ def week(w):
         d["sun"] = ("Half marathon", [timed("Warm-up walk", 300), dict(type="stopwatch", name="Half marathon", miles=13.1, log=["distance"])])
     return {k: d[m] if m else ("Rest", None) for k, m in zip(USUAL, MOVED.get(w, USUAL))}
 
+def before():
+    """The days right before the start, in the calendar week before week 1: about half an hour each, with nothing but a
+    floor and a backpack, and stopped well short of hard. The runs build up to week 1's first one, which has 8 rounds."""
+    run = lambda rounds: ("Easy run", [timed("Warm-up walk", 300), runs("Easy run", 2, 1, rounds), timed("Cool-down walk", 180), timed("Stretch", 300)])
+    reps = ("reps",)
+    return dict(
+        thu=("Full body", [timed("Warm-up", 300),
+             circuit("Agility", 2, 60, ("Side shuffles", 20, "s"), ("Line hops", 20, "s"), ("High knees", 20, "s"), ("Skater jumps", 20, "s")),
+             sets("Body weight squats", 3, 15, 45, log=(), setup=45),
+             sets("Push-ups", 3, 10, 60, log=reps, setup=45),
+             sets("Reverse lunges, each leg", 2, 8, 45, log=(), setup=45, per=50),
+             circuit("Core", 2, 30, ("Side plank, left", 20, "s"), ("Side plank, right", 20, "s"), ("Dead bug", 30, "s")),
+             timed("Stretch", 180)]),
+        fri=run(5),
+        sat=("Upper body and core", [timed("Warm-up", 300),
+             sets("Push-ups", 4, 8, 60, log=reps, setup=45, per=30),
+             sets("Backpack rows", 3, 12, 60, log=reps, setup=45),
+             sets("Pike push-ups", 3, 6, 60, log=reps, setup=45, per=30),
+             circuit("Core", 3, 30, ("Plank", 30, "s"), ("Bicycle crunches", 30, "s"), ("Hip bridges", 30, "s")),
+             timed("Stretch", 180)]),
+        sun=run(6))
+
 def secs(day, w):
     """A real morning: the work, the rests, a minute to set up each lift, and warm-up sets before the bar lifts."""
     t = 0
@@ -122,16 +144,13 @@ def met_hours(day):
 def clean(b): return {k: v for k, v in b.items() if not k.startswith("_") and v != [] and not (k in ("rest", "reps") and v == 0)}
 
 # The word under a day's column, where the app would not find the right one in the name.
-SHORT = {"Long run": "Long", "Half marathon": "Race", "Shake the legs out": "Jog"}
+SHORT = {"Full body": "Full", "Long run": "Long", "Half marathon": "Race", "Shake the legs out": "Jog"}
+def day(name, blocks, w):
+    if blocks is None: return dict(name=name, rest=True)
+    return dict(name=name, **({"short": SHORT[name]} if name in SHORT else {}), min=math.ceil(secs(blocks, w) / 60), met=met_hours(blocks), blocks=[clean(b) for b in blocks])
 def schedule():
-    weeks = []
-    for w in range(1, 13):
-        days = {}
-        for k, (name, blocks) in week(w).items():
-            if blocks is None: days[k] = dict(name=name, rest=True)
-            else: days[k] = dict(name=name, **({"short": SHORT[name]} if name in SHORT else {}), min=math.ceil(secs(blocks, w) / 60), met=met_hours(blocks), blocks=[clean(b) for b in blocks])
-        weeks.append(dict(note=NOTES[w - 1], days=days))
-    return dict(version=2, name="Half marathon and lean muscle", unit="lb", distanceUnit="mi", start=START.isoformat(), weeks=weeks, restDay=dict(name="Easy stretch", blocks=stretches()), swaps=SWAPS, info=INFO)
+    weeks = [dict(note=NOTES[w - 1], days={k: day(*d, w) for k, d in week(w).items()}) for w in range(1, 13)]
+    return dict(version=2, name="Half marathon and lean muscle", unit="lb", distanceUnit="mi", start=START.isoformat(), before=dict(days={k: day(*d, 0) for k, d in before().items()}), weeks=weeks, restDay=dict(name="Easy stretch", blocks=stretches()), swaps=SWAPS, info=INFO)
 
 def calendar(s):
     """One line a day for a calendar: what it is, how long it takes, what is in it."""
@@ -155,11 +174,12 @@ def calendar(s):
 
 if __name__ == "__main__":
     s = schedule(); cal = calendar(s)
+    print("before the start |", " | ".join(f"{k} {d['name']} {d['min']}" for k, d in s["before"]["days"].items()))
     for w in range(1, 13):
         met = sum(d.get("met", 0) for d in s["weeks"][w - 1]["days"].values())
         print(f"week {w:2} {met:5.1f} MET h |", " | ".join(f"{r['date'][5:]} {r['name'][:9]} {'' if r.get('rest') else r['minutes']}{' (%g mi)' % r['miles'] if r.get('miles') else ''}" for r in cal if r["week"] == w))
     long = [r for r in cal if not r.get("rest") and r["day"] not in ("Saturday", "Sunday") and r["minutes"] > 60]; print("weekdays over an hour:", long or "none")
-    names = {x["name"] for w in s["weeks"] for d in w["days"].values() for b in d.get("blocks", []) + s["restDay"]["blocks"] for x in b.get("items", [b])}
+    names = {x["name"] for w in [s["before"]] + s["weeks"] for d in w["days"].values() for b in d.get("blocks", []) + s["restDay"]["blocks"] for x in b.get("items", [b])}
     print("no other way listed:", sorted(n for n in names if n not in SWAPS and n.rsplit(", ", 1)[0] not in SWAPS)); print("listed for nothing:", sorted(k for k in SWAPS if k not in names and not any(n.startswith(k + ", ") for n in names)))
     text = json.dumps(s, indent=1, ensure_ascii=False); open(sys.argv[1], "w").write(text + "\n"); print(len(text) // 1024, "KB")
     if len(sys.argv) > 2: open(sys.argv[2], "w").write(json.dumps(cal, indent=1, ensure_ascii=False) + "\n")

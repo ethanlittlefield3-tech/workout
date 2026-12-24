@@ -6,11 +6,13 @@
   // Days are counted on the calendar, not in hours: a clock change must not move a week.
   const count = ymd => { const [y, m, d] = ymd.split('-').map(Number); return Date.UTC(y, m - 1, d) / 86400000; };
 
-  // Before the start it is the first week, still to come; after the end there is nothing left to do. A schedule without
+  // Before the start it is the first week, still to come, but for the week right before it if the schedule has days for
+  // that one (`before`): they are none of the plan's weeks. After the end there is nothing left to do. A schedule without
   // `weeks` is one week that repeats.
   function weekAt(sched, ymd) {
     if (!sched.weeks) return { i: 0, of: 1, state: 'on', days: sched.days || {} };
     const n = sched.weeks.length, i = Math.floor((count(ymd) - count(sched.start)) / 7), at = Math.max(0, Math.min(n - 1, i));
+    if (i === -1 && sched.before) return { i, of: n, state: 'lead', days: sched.before.days };
     return { i: at, of: n, state: i < 0 ? 'before' : i >= n ? 'after' : 'on', days: i >= n ? {} : sched.weeks[at].days };
   }
 

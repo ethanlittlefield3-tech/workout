@@ -4,6 +4,232 @@
  "unit": "lb",
  "distanceUnit": "mi",
  "start": "2026-12-28",
+ "before": {
+  "days": {
+   "thu": {
+    "name": "Full body",
+    "short": "Full",
+    "min": 29,
+    "met": 1.49,
+    "blocks": [
+     {
+      "type": "timed",
+      "name": "Warm-up",
+      "seconds": 300
+     },
+     {
+      "type": "circuit",
+      "name": "Agility",
+      "rounds": 2,
+      "rest": 60,
+      "restAfter": 60,
+      "items": [
+       {
+        "name": "Side shuffles",
+        "seconds": 20
+       },
+       {
+        "name": "Line hops",
+        "seconds": 20
+       },
+       {
+        "name": "High knees",
+        "seconds": 20
+       },
+       {
+        "name": "Skater jumps",
+        "seconds": 20
+       }
+      ]
+     },
+     {
+      "type": "sets",
+      "name": "Body weight squats",
+      "sets": 3,
+      "reps": 15,
+      "rest": 45,
+      "restAfter": 45
+     },
+     {
+      "type": "sets",
+      "name": "Push-ups",
+      "sets": 3,
+      "reps": 10,
+      "rest": 60,
+      "log": [
+       "reps"
+      ],
+      "restAfter": 45
+     },
+     {
+      "type": "sets",
+      "name": "Reverse lunges, each leg",
+      "sets": 2,
+      "reps": 8,
+      "rest": 45,
+      "restAfter": 45
+     },
+     {
+      "type": "circuit",
+      "name": "Core",
+      "rounds": 2,
+      "rest": 30,
+      "restAfter": 60,
+      "items": [
+       {
+        "name": "Side plank, left",
+        "seconds": 20
+       },
+       {
+        "name": "Side plank, right",
+        "seconds": 20
+       },
+       {
+        "name": "Dead bug",
+        "seconds": 30
+       }
+      ]
+     },
+     {
+      "type": "timed",
+      "name": "Stretch",
+      "seconds": 180
+     }
+    ]
+   },
+   "fri": {
+    "name": "Easy run",
+    "min": 28,
+    "met": 1.97,
+    "blocks": [
+     {
+      "type": "timed",
+      "name": "Warm-up walk",
+      "seconds": 300
+     },
+     {
+      "type": "intervals",
+      "name": "Easy run",
+      "rounds": 5,
+      "work": 120,
+      "rest": 60,
+      "between": "Walk"
+     },
+     {
+      "type": "timed",
+      "name": "Cool-down walk",
+      "seconds": 180
+     },
+     {
+      "type": "timed",
+      "name": "Stretch",
+      "seconds": 300
+     }
+    ]
+   },
+   "sat": {
+    "name": "Upper body and core",
+    "min": 30,
+    "met": 1.22,
+    "blocks": [
+     {
+      "type": "timed",
+      "name": "Warm-up",
+      "seconds": 300
+     },
+     {
+      "type": "sets",
+      "name": "Push-ups",
+      "sets": 4,
+      "reps": 8,
+      "rest": 60,
+      "log": [
+       "reps"
+      ],
+      "restAfter": 45
+     },
+     {
+      "type": "sets",
+      "name": "Backpack rows",
+      "sets": 3,
+      "reps": 12,
+      "rest": 60,
+      "log": [
+       "reps"
+      ],
+      "restAfter": 45
+     },
+     {
+      "type": "sets",
+      "name": "Pike push-ups",
+      "sets": 3,
+      "reps": 6,
+      "rest": 60,
+      "log": [
+       "reps"
+      ],
+      "restAfter": 45
+     },
+     {
+      "type": "circuit",
+      "name": "Core",
+      "rounds": 3,
+      "rest": 30,
+      "restAfter": 60,
+      "items": [
+       {
+        "name": "Plank",
+        "seconds": 30
+       },
+       {
+        "name": "Bicycle crunches",
+        "seconds": 30
+       },
+       {
+        "name": "Hip bridges",
+        "seconds": 30
+       }
+      ]
+     },
+     {
+      "type": "timed",
+      "name": "Stretch",
+      "seconds": 180
+     }
+    ]
+   },
+   "sun": {
+    "name": "Easy run",
+    "min": 31,
+    "met": 2.26,
+    "blocks": [
+     {
+      "type": "timed",
+      "name": "Warm-up walk",
+      "seconds": 300
+     },
+     {
+      "type": "intervals",
+      "name": "Easy run",
+      "rounds": 6,
+      "work": 120,
+      "rest": 60,
+      "between": "Walk"
+     },
+     {
+      "type": "timed",
+      "name": "Cool-down walk",
+      "seconds": 180
+     },
+     {
+      "type": "timed",
+      "name": "Stretch",
+      "seconds": 300
+     }
+    ]
+   }
+  }
+ },
  "weeks": [
   {
    "note": "Find your weights this week. Stop each lift with 3 good reps left. Strength day tests your best set of pull-ups and push-ups.",
@@ -5019,11 +5245,11 @@
   "Push-ups": [
    [
     "Out of reps",
-    "Put your hands on the bench and finish the set."
+    "Put your hands on the bench or a chair and finish the set."
    ],
    [
     "Too easy",
-    "Put your feet on the bench."
+    "Put your feet on the bench or a chair."
    ],
    [
     "Sore wrists",
@@ -5144,8 +5370,12 @@
     "Treadmill, same running and walking minutes."
    ],
    [
+    "Bad weather and no treadmill",
+    "Walk up and down a flight of stairs for the running minutes, step in place for the walking ones."
+   ],
+   [
     "Sore legs",
-    "Walk uphill on the treadmill, or ride a bike, for the same minutes."
+    "Walk the same minutes, uphill if you can, or ride a bike."
    ]
   ],
   "Quick 1, easy 2": [
@@ -5186,6 +5416,58 @@
    [
     "Sore or nervous legs",
     "Walk instead. Nothing today makes you fitter for tomorrow."
+   ]
+  ],
+  "Body weight squats": [
+   [
+    "Too easy",
+    "Take 3 seconds on the way down and hold the bottom for one."
+   ],
+   [
+    "Sore knees",
+    "Sit down on a chair and stand up again, same reps."
+   ]
+  ],
+  "Reverse lunges, each leg": [
+   [
+    "Losing your balance",
+    "Keep a hand on a wall or a chair."
+   ],
+   [
+    "Sore knees",
+    "Hip bridges on one leg, 10 each leg."
+   ]
+  ],
+  "Backpack rows": [
+   [
+    "A pull-up bar",
+    "Pull-ups, 3 sets of 4. Stop with 3 good reps left."
+   ],
+   [
+    "No backpack",
+    "Lie face down, arms out in front, and pull your elbows down to your ribs, 15 slow reps."
+   ]
+  ],
+  "Pike push-ups": [
+   [
+    "Too hard",
+    "Put your hands on a chair or a bed, hips high, same reps."
+   ],
+   [
+    "Sore shoulders",
+    "Plank, and touch each shoulder in turn, 10 each side."
+   ]
+  ],
+  "Bicycle crunches": [
+   [
+    "Sore neck",
+    "Dead bug: on your back, reach the opposite arm and leg, 30 seconds."
+   ]
+  ],
+  "Hip bridges": [
+   [
+    "Too easy",
+    "One leg at a time, switch halfway."
    ]
   ],
   "Calf against the wall": [

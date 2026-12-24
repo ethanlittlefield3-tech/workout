@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Workout</title>
+<meta name="claude:search" content="A personal workout app for a phone. It shows the day's session as a list of blocks, runs a timer for each block and rest in order, and keeps a log of what was done. Dark green with an ember orange accent and a ring timer. A schedule, interval timer and training log.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0E1512">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Workout">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="app" aria-live="off"></main>
+<nav id="nav" aria-label="Sections">
+  <a href="#today" data-v="today">Today</a>
+  <a href="#week" data-v="week">Week</a>
+  <a href="#log" data-v="log">Log</a>
+</nav>
+<div id="run" hidden></div>
+<script src="app.js"></script>
+<script type="module">import { noZoom } from './nozoom.js'; noZoom();</script>
+</body>
+</html>

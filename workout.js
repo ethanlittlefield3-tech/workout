@@ -672,7 +672,9 @@
     const entry = { id: run.t0, date: run.date, day: run.day, name: run.name, start: new Date(run.t0).toISOString(),
       mins: Math.max(1, Math.round((at - run.t0 - (run.gone || 0)) / 60000)), done: !!done, blocks };
     const any = blocks.some(b => !b.skipped);
-    if (any) { log = [entry, ...log.filter(e => e.id !== entry.id)].sort((a, b) => b.id - a.id); store.set('wk-log-v1', log); readLog(); } // (it may be there already: a phone put back from a backup)
+    // (on a phone put back from a backup it may be in the log already, from the place: then the fuller of the two stays)
+    const much = e => (e.done ? 1000 : 0) + e.blocks.filter(b => !b.skipped).length, twin = log.find(e => e.id === entry.id);
+    if (any && !(twin && much(twin) >= much(entry))) { log = [entry, ...log.filter(e => e !== twin)].sort((a, b) => b.id - a.id); store.set('wk-log-v1', log); readLog(); }
     clearTimeout(timer); turn++; run = null; saveRun(); keepAwake(false); view = 'end'; sync();
     if (done) beep(1320, 0.7);
     cover(() => {

@@ -1,0 +1,713 @@
+// Workout: a schedule, a timer and a log. One person, one phone.
+// The schedule is schedule.json (changed only by a push). The log lives in this
+// browser (wk-log-v1). A session in progress is saved on every change (wk-run-v1),
+// so closing the app mid-session loses nothing.
+// Everything that moves is ink (style.css): the state changes at the tap, the picture follows, and only transform and
+// opacity are ever animated, so the phone can draw it without this script.
+(function () {
+  'use strict';
+  const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+  const ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+  const WD = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const SET_GUESS = 40, OPEN_GUESS = 600; // seconds a set, or a stopwatch nobody has run yet, is assumed to take: for the day's total and the bars only
+  const GLIDE = 'cubic-bezier(.32,.72,0,1)', OUT = 'cubic-bezier(.22,1,.36,1)', RISE = 'cubic-bezier(.45,.05,.55,.95)'; // settles, arrives, turns round at the top
+
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage full or off: carry on */ } },
+  };
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const now = () => Date.now();
+  const pad = n => String(n).padStart(2, '0');
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const noon = s => new Date(s + 'T12:00:00');
+  const fmt = s => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`; };
+  const span = s => s % 60 === 0 ? `${s / 60} min` : s < 60 ? `${s} sec` : fmt(s);
+  const num = v => { const n = parseFloat(v); return isFinite(n) ? n : null; };
+  const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
+
+  const app = $('#app'), home = $('#home'), strip = $('#strip'), pager = $('#pager'), logEl = $('#log'), runEl = $('#run');
+  const stage = $('#stage'), green = $('#green'), base = $('#base'), ink = $('#ink'), neg = $('#neg'), keys = $('#keys');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+  let SCHED = store.get('wk-sched', null);
+  let log = store.get('wk-log-v1', []);
+  let run = store.get('wk-run-v1', null);
+  let view = 'home', built = '', busy = 0; // busy: ink is over everything, a tap would land on what is no longer there
+  let audio = null, lock = null;
+  if (!Array.isArray(log)) log = [];
+
+  const unit = () => (SCHED && SCHED.unit) || 'lb';
+  const dunit = () => (SCHED && SCHED.distanceUnit) || 'mi';
+
+  // ---- the schedule ----
+  function dayOf(key) {
+    const d = (SCHED.days || {})[key] || {}, blocks = d.rest ? [] : d.blocks || [];
+    return { name: d.name || 'Rest', short: d.short, blocks };
+  }
+  // The name under a day's column: `short` from the schedule, else the word that tells the days apart ("Easy run" is Run).
+  const PLAIN = new Set(['day', 'easy', 'long', 'short', 'light', 'heavy', 'hard', 'full', 'the', 'and', 'a', 'my']);
+  function shortOf(d) {
+    const words = d.name.split(/[^\p{L}\p{N}-]+/u).filter(Boolean), w = d.short || words.find(x => !PLAIN.has(x.toLowerCase())) || words[0] || '';
+    return w[0] ? w[0].toUpperCase() + w.slice(1) : '';
+  }
+  function describe(b) {
+    if (b.type === 'timed') return span(b.seconds);
+    if (b.type === 'sets') return `${b.sets} × ${b.reps}`;
+    if (b.type === 'circuit') return count(b.rounds, 'round');
+    if (b.type === 'intervals') return `${b.rounds} × ${span(b.work)}`;
+    return 'Stopwatch';
+  }
+
+  // A day's blocks as the steps the timer walks through, in order.
+  function flatten(day) {
+    const S = [];
+    const blocks = day.blocks || [];
+    blocks.forEach((b, bi) => {
+      const base = { b: bi, name: b.name, fields: [] };
+      if (b.type === 'timed') S.push({ ...base, kind: 'work', secs: b.seconds, fields: b.log || [] });
+      else if (b.type === 'stopwatch') S.push({ ...base, kind: 'work', secs: null, up: true, fields: b.log || [] });
+      else if (b.type === 'sets') {
+        for (let s = 1; s <= b.sets; s++) {
+          S.push({ ...base, kind: 'work', secs: null, set: s, reps: b.reps, sub: `Set ${s} of ${b.sets}`, fields: b.log || [] });
+          if (s < b.sets && b.rest) S.push({ ...base, kind: 'rest', secs: b.rest });
+        }
+      } else if (b.type === 'intervals') {
+        for (let r = 1; r <= b.rounds; r++) {
+          S.push({ ...base, kind: 'work', secs: b.work, sub: `Round ${r} of ${b.rounds}` });
+          if (r < b.rounds && b.rest) S.push({ ...base, kind: 'rest', secs: b.rest });
+        }
+      } else if (b.type === 'circuit') {
+        for (let r = 1; r <= b.rounds; r++) {
+          (b.items || []).forEach(it => S.push({ ...base, name: it.name, kind: 'work', secs: it.seconds || null, reps: it.reps, sub: `${b.name}, round ${r} of ${b.rounds}` }));
+          if (r < b.rounds && b.rest) S.push({ ...base, kind: 'rest', secs: b.rest });
+        }
+      }
+      if (b.restAfter && bi < blocks.length - 1) S.push({ ...base, kind: 'rest', secs: b.restAfter });
+    });
+    return S;
+  }
+
+  function estimate(steps) {
+    let s = 0, open = false;
+    steps.forEach(st => { if (st.secs != null) s += st.secs; else if (st.up) open = true; else s += SET_GUESS; });
+    const m = Math.round(s / 60);
+    return open ? (m ? `about ${m} min and a stopwatch` : 'stopwatch') : `about ${m} min`;
+  }
+
+  // ---- what the log says ----
+  let last = new Map(); // a block's name -> the newest session it was done in
+  function readLog() {
+    last = new Map();
+    for (const e of log) for (const b of e.blocks || []) if (!b.skipped && !last.has(b.name)) last.set(b.name, { e, b });
+  }
+  const setText = s => (s.w != null ? `${s.w} ${unit()}` : '') + (s.r != null ? (s.w != null ? ` × ${s.r}` : count(s.r, 'rep')) : '');
+  function lastText(name, set) { // set: which set to compare with, none = the last one
+    const l = last.get(name); if (!l) return '';
+    if (l.b.sets && l.b.sets.length) return 'Last time ' + setText(l.b.sets[Math.min((set || Infinity) - 1, l.b.sets.length - 1)]);
+    return l.b.distance != null ? `Last time ${l.b.distance} ${dunit()} in ${fmt(l.b.secs)}` : '';
+  }
+  function weekDates() {
+    const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+    return ORDER.map((k, i) => { const x = new Date(d); x.setDate(d.getDate() + i); return ymd(x); });
+  }
+
+  // ---- bars, drawn to scale ----
+  // The stretches of work in one block, in seconds from its start; what lies between them is rest.
+  function row(steps, bi) {
+    const a = []; let x = 0, end = 0;
+    steps.forEach((s, j) => {
+      if (s.b !== bi) return;
+      const l = s.up && last.get(s.name), len = s.secs != null ? s.secs : s.up ? (l && l.b.secs) || OPEN_GUESS : SET_GUESS;
+      if (s.kind === 'work') { a.push({ x, len, j, k: a.length, up: s.up }); end = x + len; }
+      x += len;
+    });
+    return { a, end };
+  }
+  function bars(r, scale, cls) {
+    const a = []; // moves too short to tell apart at this scale (a round of 20 seconds each, in a long day) are drawn as one
+    for (const s of r.a) { const p = a[a.length - 1]; if (p && p.x + p.len === s.x && s.len / scale < 0.025) p.len += s.len; else a.push({ ...s }); }
+    return '<div class="bars">' + a.map((s, i) => {
+      const tight = a[i + 1] && a[i + 1].x === s.x + s.len;
+      return `<i class="${cls(s)}${s.up ? ' fade' : ''}" style="left:${(s.x / scale * 100).toFixed(2)}%;width:${tight ? 'calc(' : ''}${(s.len / scale * 100).toFixed(2)}%${tight ? ' - 2px)' : ''}"></i>`;
+    }).join('') + '</div>';
+  }
+
+  // How many of those stretches were done, by the log (`y`: the block in it): the sets it lists; of a session that was
+  // finished all; else as many as its seconds fill.
+  function doneIn(r, y) {
+    if (y.sets && y.sets.length) return y.sets.length;
+    let left = y.whole ? Infinity : y.secs, n = 0;
+    for (const s of r.a) { if (n && left < s.len / 2) break; left -= s.len; n++; }
+    return n;
+  }
+
+  // ---- motion ----
+  const play = (el, frames, o) => (el ? el.animate(frames, o) : null);
+  const shift = el => new DOMMatrixReadOnly(getComputedStyle(el).transform); // where it is on screen at this moment, mid-move or not
+
+  // ---- the week ----
+  let cur = 0, week = [], cols = [], pages = [], leaves = [], sel = null, flip = null, pw = 0, cw = 0;
+
+  function readWeek() {
+    const dates = weekDates(), today = ymd(new Date()), first = log.reduce((a, e) => (e.date < a ? e.date : a), '9');
+    week = ORDER.map((key, i) => {
+      const day = dayOf(key), date = dates[i], when = date === today ? 0 : date < today ? -1 : 1;
+      const did = log.filter(e => e.date >= dates[0] && e.date <= dates[6] && (e.day || DAYS[noon(e.date).getDay()]) === key);
+      // a block is done when any session of this day, this week, has it (a session from before the schedule was changed
+      // counts for the whole day); no day before the first one ever logged counts as missed
+      const same = did.filter(e => e.name === day.name), old = did.length && !same.length, steps = flatten(day);
+      const left = !when ? 'open' : when < 0 && date >= first ? 'miss' : 'next', rows = day.blocks.map((b, j) => row(steps, j));
+      const part = day.blocks.map((b, j) => (old ? Infinity : Math.max(0, ...same.map(e => { // of the fullest of these sessions
+        const x = (e.blocks || [])[j], y = x && x.name === b.name ? x : (e.blocks || []).find(z => z.name === b.name);
+        return y && !y.skipped ? doneIn(rows[j], { ...y, whole: e.done }) : 0;
+      }))));
+      return { key, day, date, when, did: did[0], left, rows, part, state: part.map(n => (n ? 'done' : left)), steps };
+    });
+  }
+  function dayLabel(d) {
+    const n = d.day.blocks.length, done = d.state.filter(s => s === 'done').length;
+    return `${WD[d.key]}${d.when ? '' : ', today'}: ${n ? `${d.day.name}, ${count(n, 'block')}, ${done === n ? 'done' : done ? done + ' done' : d.state[0] === 'miss' ? 'missed' : d.when > 0 ? 'to come' : 'still open'}` : 'rest'}`;
+  }
+  function column(d, i, tag) {
+    const n = d.day.blocks.length, sh = n ? shortOf(d.day) : 'Rest', all = n && d.state.every(s => s === 'done');
+    const attrs = tag === 'button' ? ` data-act="day" data-day="${d.key}" aria-label="${esc(dayLabel(d))}"${d.when ? '' : ' aria-current="date"'}` : '';
+    return `<${tag} class="col${d.when ? '' : ' now'}${n ? '' : ' rests'}${all ? ' did' : ''}"${attrs}><span class="wd">${d.when ? WD[d.key].slice(0, 3) : 'Today'}</span>
+      <span class="stk">${n ? d.state.map(s => `<i class="${s}"></i>`).join('') : '<i class="dash"></i>'}</span><span class="sh${sh.length > 7 ? ' long' : ''}">${esc(sh)}</span></${tag}>`;
+  }
+  function dateText(d) { const x = noon(d.date), t = `${MONTHS[x.getMonth()].slice(0, 3)} ${x.getDate()}`; return d.when ? `${WD[d.key].slice(0, 3)}, ${t}` : t; }
+  function page(d, i) {
+    const n = d.day.blocks.length, e = d.did;
+    let h = `<section class="page" data-day="${d.key}" aria-label="${WD[d.key]}"><div class="leaf"><div class="in"><h1 class="title">${esc(n || d.day.name !== 'Rest' ? d.day.name : 'Rest day')}</h1>`;
+    const foot = (SCHED.name ? `<p class="last plan">${esc(SCHED.name)}</p>` : '') + '</div></div></section>';
+    if (!n) {
+      let j = 1; while (j < 7 && !week[(i + j) % 7].day.blocks.length) j++;
+      const nx = week[(i + j) % 7], day = i + j < 7 && !nx.when ? 'Today' : !d.when && j === 1 ? 'Tomorrow' : WD[nx.key];
+      return h + `<p class="sub"><span>${nx.day.blocks.length ? `${day}: ${esc(nx.day.name)}, ${count(nx.day.blocks.length, 'block')}` : ''}</span><span>${dateText(d)}</span></p>` + foot;
+    }
+    const sub = e ? `${e.done ? 'Done' : 'Ended early'}${e.date === d.date ? '' : ' ' + WD[DAYS[noon(e.date).getDay()]]}, ${e.mins} min` : `${count(n, 'block')}, ${estimate(d.steps)}`;
+    const scale = Math.max(...d.rows.map(r => r.end), 1);
+    h += `<p class="sub"><span>${esc(sub)}</span><span>${dateText(d)}</span></p><ol class="blocks">`;
+    return h + d.day.blocks.map((b, j) => {
+      const l = lastText(b.name);
+      return `<li class="block"><div class="ln"><b class="n">${esc(b.name)}</b><span class="d">${esc(describe(b))}</span></div>${bars(d.rows[j], scale, s => (s.k < d.part[j] ? 'done' : d.left))}${l ? `<p class="last">${esc(l)}</p>` : ''}</li>`;
+    }).join('') + '</ol>' + foot;
+  }
+
+  // Draws the week afresh and opens it on day `i` (none: today). Everything after that moves what is already there.
+  function drawWeek(i) {
+    readWeek();
+    cur = i == null ? week.findIndex(d => !d.when) : i; built = ymd(new Date());
+    const most = Math.max(5, ...week.map(d => d.day.blocks.length)), gap = most > 6 ? 2 : 3, h = Math.min(8, (60 - gap * (most - 1)) / most);
+    strip.style.setProperty('--bg', gap + 'px'); strip.style.setProperty('--bh', h.toFixed(2) + 'px'); strip.style.setProperty('--bl', h < 6 ? '1px' : '1.5px');
+    strip.innerHTML = `<div class="cols">${week.map((d, j) => column(d, j, 'button')).join('')}</div>
+      <div class="sel" aria-hidden="true"><div class="cols flip">${week.map((d, j) => column(d, j, 'span')).join('')}</div></div>`;
+    pager.innerHTML = week.map(page).join('');
+    cols = [...strip.querySelectorAll('button')]; pages = [...pager.children]; leaves = pages.map(p => p.firstElementChild); sel = strip.querySelector('.sel'); flip = strip.querySelector('.flip');
+    fitWeek(); mark();
+  }
+  function place(x) { sel.style.transform = `translateX(${x}px)`; flip.style.transform = `translateX(${-x}px)`; }
+  function fitWeek() { pw = pager.clientWidth; cw = strip.clientWidth / 7; if (!pw || !sel) return; pager.scrollLeft = cur * pw; place(cur * cw); }
+  function mark() {
+    cols.forEach((c, j) => c.setAttribute('aria-pressed', String(j === cur)));
+    pages.forEach((p, j) => { p.classList.toggle('on', j === cur); p.setAttribute('aria-hidden', String(j !== cur)); });
+    const d = week[cur], b = $('#start'); b.hidden = !d.day.blocks.length; b.textContent = d.did ? 'Start again' : 'Start'; b.classList.toggle('again', !!d.did);
+  }
+  function choose(i) { if (i === cur) return; cur = i; mark(); }
+
+  // a swipe: the block of ink goes with the finger
+  pager.addEventListener('scroll', () => { if (!pw || view !== 'home') return; const x = pager.scrollLeft / pw; place(x * cw); choose(clamp(Math.round(x), 0, 6)); }, { passive: true });
+
+  // a tap on a day: the ink glides there, and the day it left makes way for the new one (it is the leaf inside the page
+  // that moves: a browser snaps to where a page seems to be, so a page that moved would take the scroller along)
+  function goTo(to) {
+    const from = cur, dir = to > from ? 1 : -1;
+    if (to === from) { leaves[to].scrollTo({ top: 0, behavior: still.matches ? 'auto' : 'smooth' }); return; }
+    const x = shift(sel).m41, slid = shift(leaves[from]).m41 - (pager.scrollLeft - from * pw);
+    [sel, flip, ...leaves].forEach(el => el.getAnimations().forEach(a => a.cancel()));
+    leaves[to].scrollTop = 0; pager.scrollLeft = to * pw; place(to * cw); choose(to);
+    if (still.matches) return;
+    const o = { duration: 420, easing: GLIDE }, off = (to - from) * pw, t = v => ({ transform: `translateX(${v}px)` });
+    play(sel, [t(x), t(to * cw)], o); play(flip, [t(-x), t(-to * cw)], o);
+    play(leaves[from], [t(off + slid), t(off - dir * pw)], o); play(leaves[to], [t(slid + dir * pw), t(0)], o);
+  }
+
+  // the ink taken by the finger and pulled along the week
+  let pull = null;
+  strip.addEventListener('pointerdown', e => {
+    if (!e.isPrimary) return; // a second finger leaves the first one its pull
+    pull = null; if (e.button || !cw) return;
+    const x = e.clientX - strip.getBoundingClientRect().left;
+    if (Math.floor(x / cw) === cur) pull = { id: e.pointerId, x: e.clientX, from: cur * cw, on: false };
+  });
+  strip.addEventListener('pointermove', e => {
+    if (!pull || e.pointerId !== pull.id) return;
+    const d = e.clientX - pull.x;
+    if (!pull.on) { if (Math.abs(d) < 6) return; pull.on = true; pull.x = e.clientX; try { strip.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ } pager.style.scrollSnapType = 'none'; return; }
+    pager.scrollLeft = clamp(pull.from + d, 0, 6 * cw) / cw * pw; place(clamp(pull.from + d, 0, 6 * cw));
+  });
+  const drop = () => {
+    const p = pull; pull = null; if (!p || !p.on) return;
+    const at = pager.scrollLeft, to = clamp(Math.round(at / pw), 0, 6), o = { duration: 260, easing: OUT }, t = v => ({ transform: `translateX(${v}px)` });
+    pager.scrollLeft = to * pw; pager.style.scrollSnapType = ''; place(to * cw); choose(to); dropped = performance.now();
+    if (still.matches) return;
+    play(sel, [t(at / pw * cw), t(to * cw)], o); play(flip, [t(-at / pw * cw), t(-to * cw)], o);
+    leaves.forEach((el, j) => { if (Math.abs(j - to) < 2) play(el, [t(to * pw - at), t(0)], o); });
+  };
+  let dropped = -1e9;
+  strip.addEventListener('pointerup', drop); strip.addEventListener('pointercancel', drop);
+
+  // ---- the log ----
+  function summary(e) {
+    const bits = [`${e.mins} min`];
+    for (const b of e.blocks || []) {
+      if (b.skipped) continue;
+      const ws = (b.sets || []).map(s => s.w).filter(w => w != null && w > 0);
+      if (ws.length) { bits.push(`${b.name.toLowerCase()} ${Math.max(...ws)} ${unit()}`); break; }
+      if (b.distance != null) { bits.push(`${b.distance} ${dunit()}`); break; }
+    }
+    const sk = (e.blocks || []).filter(b => b.skipped).length;
+    if (sk) bits.push(`${sk} skipped`);
+    if (!e.done) bits.push('ended early');
+    return bits.join(', ');
+  }
+  function drawLog() {
+    const d = new Date(), y = d.getFullYear(), m = d.getMonth(), done = new Set(log.map(e => e.date));
+    const month = log.filter(e => e.date.startsWith(`${y}-${pad(m + 1)}`)), mins = month.reduce((a, e) => a + (e.mins || 0), 0);
+    const lead = (new Date(y, m, 1).getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate(), marked = [];
+    let cal = ORDER.map(k => `<div class="wd">${WD[k].slice(0, 3)}</div>`).join('') + '<div></div>'.repeat(lead);
+    for (let i = 1; i <= n; i++) { const k = `${y}-${pad(m + 1)}-${pad(i)}`, on = done.has(k); if (on) marked.push(i); cal += `<div data-date="${k}" class="${on ? 'did' : ''}${i === d.getDate() ? ' today' : ''}">${i}</div>`; }
+    const shown = log.slice(0, 40), secs = e => (e.blocks || []).filter(b => !b.skipped && b.secs > 0), longest = Math.max(1, ...shown.map(e => secs(e).reduce((a, b) => a + b.secs, 0)));
+    logEl.innerHTML = `<div class="band"><div class="cal" role="img" aria-label="${esc(marked.length ? `Days trained in ${MONTHS[m]}: ${marked.join(', ')}` : `No day trained in ${MONTHS[m]} yet`)}">${cal}</div></div>
+      <div class="sheet"><div class="in"><h1 class="title">${MONTHS[m]}</h1>
+      <p class="sub"><span>${log.length ? `${count(month.length, 'session')}${mins ? ', ' + (mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`) : ''}` : 'Nothing logged yet'}</span></p>
+      <ol class="sessions">${shown.map(e => { const t = noon(e.date);
+        return `<li class="session"><div class="ln"><b class="n">${esc(e.name)}</b><span class="d">${e.date.slice(0, 7) === ymd(d).slice(0, 7) ? WD[DAYS[t.getDay()]].slice(0, 3) : MONTHS[t.getMonth()].slice(0, 3)} ${t.getDate()}</span></div>
+        <div class="bars">${secs(e).map(b => `<i class="done" style="width:calc(${(b.secs / longest * 100).toFixed(2)}% - 3px)"></i>`).join('')}</div><p class="last">${esc(summary(e))}</p></li>`; }).join('')}</ol></div></div>`;
+    $('#copy').disabled = $('#save').disabled = !log.length;
+  }
+
+  // The strip opens out into the month, and folds back: the paper slides down off the calendar while the week, lying on
+  // top of it, fades away. Both start from the same band and the same paper, so only the words are seen to change: the old
+  // ones go first, then the new ones come, or the two would be read through each other.
+  const unfold = () => { const f = h => h.offsetHeight; return f($('#home .band')) - f(logEl.querySelector('.band')); };
+  const words = (from, to, o) => logEl.querySelectorAll('.cal, .in').forEach(el => play(el, [{ opacity: from }, { opacity: to }], { easing: 'ease-out', fill: 'both', ...o }));
+  function openLog() {
+    drawLog(); view = app.dataset.view = 'log'; logEl.hidden = false; logEl.scrollTop = 0; showKeys('log');
+    const gone = () => { home.hidden = view !== 'home'; };
+    if (still.matches) return gone();
+    play(logEl.querySelector('.sheet'), [{ transform: `translateY(${unfold()}px)` }, { transform: 'none' }], { duration: 440, easing: GLIDE });
+    words(0, 1, { duration: 220, delay: 90 });
+    play(home, [{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).onfinish = e => { gone(); e.target.cancel(); };
+  }
+  function closeLog() {
+    home.hidden = false; view = app.dataset.view = 'home'; fitWeek(); showKeys('home');
+    const gone = () => { logEl.hidden = view !== 'log'; };
+    if (still.matches) return gone();
+    words(1, 0, { duration: 100 });
+    if (logEl.scrollTop < 40) play(logEl.querySelector('.sheet'), [{ transform: 'none' }, { transform: `translateY(${unfold()}px)` }], { duration: 340, easing: GLIDE, fill: 'forwards' });
+    play(home, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 90, easing: 'ease-out', fill: 'backwards' }).onfinish = gone;
+  }
+
+  // When a key under the thumb last changed its meaning: a second tap right after it was meant for what it said before.
+  let turned = -1e9;
+  const tooSoon = () => performance.now() - turned < 320;
+  function showKeys(name) { turned = performance.now(); for (const k of ['home', 'log', 'run']) $('#k-' + k).classList.toggle('on', k === name); }
+
+  let quiet = 0;
+  function say(text) {
+    const el = $('#say'); clearTimeout(quiet); el.textContent = text; el.classList.add('on');
+    quiet = setTimeout(() => el.classList.remove('on'), 2800);
+  }
+
+  // ---- sound and screen ----
+  function initAudio() {
+    try {
+      if (!audio) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audio = new AC(); }
+      if (audio && audio.state !== 'running' && audio.state !== 'closed') audio.resume().catch(() => {});
+    } catch (e) { audio = null; }
+  }
+  function beep(freq, dur) {
+    if (!audio) return;
+    if (audio.state !== 'running') { audio.resume().catch(() => {}); return; } // stopped by a call: what is put on a stopped clock sounds later, all at once
+    try {
+      const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+      o.frequency.value = freq; o.type = 'sine';
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + dur + 0.02);
+    } catch (e) { /* no sound is not a reason to stop */ }
+  }
+  let asking = false;
+  async function keepAwake(on) {
+    try {
+      if (on && !lock && !asking && navigator.wakeLock) {
+        asking = true; const l = await navigator.wakeLock.request('screen').finally(() => { asking = false; });
+        if (!run) { await l.release(); return; } // the session ended while the phone was thinking about it
+        lock = l; l.addEventListener('release', () => { if (lock === l) lock = null; });
+      }
+      if (!on && lock) { const l = lock; lock = null; await l.release(); }
+    } catch (e) { /* not given: the next tap asks again */ }
+  }
+
+  // ---- the running session ----
+  const saveRun = () => store.set('wk-run-v1', run);
+  const elapsed = () => ((run.paused || now()) - run.s0) / 1000;
+  const step = () => run.steps[run.i];
+  const total = () => step().secs + run.extra;
+  const nextWork = i => { for (let j = i + 1; j < run.steps.length; j++) if (run.steps[j].kind === 'work') return run.steps[j]; return null; };
+  const subOf = st => (st.sub || '').replace(/ · /g, ', '); // (a session left open by the first version has dots in it)
+
+  function enterStep() {
+    const st = step(); run.cur = {};
+    if (st.kind !== 'work' || !st.fields || !st.fields.length) return;
+    if (st.fields.includes('weight')) {
+      let w = null;
+      for (let j = run.i - 1; j >= 0 && w == null; j--) if (run.steps[j].b === st.b && run.res[j] && run.res[j].w != null) w = run.res[j].w;
+      if (w == null) { const l = last.get(st.name); if (l && l.b.sets && l.b.sets.length) w = l.b.sets[0].w; }
+      run.cur.w = w == null ? 0 : w;
+    }
+    if (st.fields.includes('reps')) run.cur.r = st.reps != null ? st.reps : 0;
+    if (st.fields.includes('distance')) run.cur.dist = '';
+  }
+
+  // Both faces of the stage are drawn from here: the one on paper, with the real controls, and its copy inside the ink.
+  function face(copy) {
+    const st = step(), rest = st.kind === 'rest', nx = nextWork(run.i), at = rest && nx ? nx : st, f = rest ? [] : st.fields || [];
+    const id = s => (copy ? '' : ` id="${s}"`), later = run.steps[run.i + 1];
+    const r = row(run.steps, at.b), mark = s => (s.j < run.i ? (run.res[s.j] && !run.res[s.j].skip ? 'done' : 'miss') : run.steps[s.j] === at ? 'open' : 'next');
+    const big = rest || st.secs != null || st.up, small = !big; // an untimed set: its own clock runs small beside its number
+    const clock = c => `<span${id('dig')} class="dig${c}" role="timer"></span>`;
+    const l = rest ? (nx ? subOf(nx) : '') : lastText(st.name, st.set), asks = f.includes('weight') || f.includes('reps');
+    const told = f.includes('weight') && !f.includes('reps') && st.reps != null && !/reps$/.test(st.sub) ? `, ${st.reps} reps` : ''; // the reps to do, where they are not asked for
+    const side = (k, s, more) => copy ? `<span class="pm ${more ? 'more' : 'less'}"></span>`
+      : `<button class="pm ${more ? 'more' : 'less'}" data-act="${more ? 'inc' : 'dec'}" data-k="${k}" data-s="${s}" aria-label="${more ? 'More' : 'Less'} ${k === 'w' ? 'weight' : 'reps'}"></button>`;
+    const val = (k, label, u) => `<${copy ? 'span' : 'label'} class="val"><span><span class="n" data-n="${k}"></span><small>${esc(u)}</small></span>${copy ? '' : `<input id="f-${k}" data-k="${k}" aria-label="${esc(label)}" inputmode="decimal" enterkeyhint="done" autocomplete="off">`}</${copy ? 'span' : 'label'}>`;
+    let mid = '';
+    if (big) mid += clock(' big');
+    else if (!asks && st.reps != null) mid += `<p class="reps"><b class="dig-reps">${esc(st.reps)}</b><small>reps</small></p>`;
+    if (f.includes('weight')) mid += `<div class="step">${side('w', 5)}${val('w', `Weight in ${unit()}`, unit())}${side('w', 5, 1)}</div>`;
+    if (f.includes('reps')) mid += `<div class="step">${side('r', 1)}${val('r', 'Reps', 'reps')}${side('r', 1, 1)}</div>`;
+    if (f.includes('distance')) mid += `<div class="step dist"><span class="lb">Distance</span>${val('dist', `Distance in ${dunit()}`, dunit())}</div>`;
+    return `<div class="in"><h2 class="name"${id('name')}>${esc(rest ? 'Rest' : st.name)}</h2>${r.a.length > 1 ? bars(r, r.end, mark) : ''}
+      <p class="sub"><span${id('sub')}>${esc(rest ? (nx ? `Next: ${nx.name}` : '') : subOf(st) + told)}</span><span>${small ? clock('') : ''}</span></p>
+      ${l ? `<p class="last"${id('last')}>${esc(l)}</p>` : ''}<div class="mid${big && f.length ? ' both' : ''}">${mid}</div>
+      <p class="then"${id('next')}>${rest ? '' : later ? `Next: <b>${later.kind === 'rest' ? 'Rest ' + fmt(later.secs) : esc(later.name)}</b>` : 'Last one'}</p></div>`;
+  }
+  let digs = [], drawn = -1; // the two clocks on the stage, and the step they belong to
+  function drawFaces() {
+    base.innerHTML = face(false); neg.innerHTML = face(true); drawn = run.i;
+    digs = [...app.querySelectorAll('.face .dig')];
+    for (const k in run.cur) showNum(k);
+    paint();
+  }
+  function showNum(k) {
+    const v = run.cur[k], none = v === '' || v == null, inp = document.getElementById('f-' + k);
+    app.querySelectorAll(`.face [data-n="${k}"]`).forEach(n => { if (n.classList.contains('n')) { n.textContent = none ? '0' + (k === 'dist' ? '.0' : '') : v; n.style.setProperty('--l', n.textContent.length); n.classList.toggle('none', none); } });
+    if (inp && inp !== document.activeElement) inp.value = none ? '' : v;
+  }
+  function drawHead() {
+    const st = step(), nx = nextWork(run.i), b = st.kind === 'rest' && nx ? nx.b : st.b, n = run.blocks.length, rest = st.kind === 'rest';
+    const h = Math.min(6.4, (44 - 2 * (n - 1)) / n);
+    $('#stack').style.cssText = `--bg:${n > 6 ? 2 : 3}px;--bh:${h.toFixed(2)}px;--bl:${h < 5 ? 1 : 1.25}px`;
+    $('#stack').innerHTML = run.blocks.map((_, i) => `<i class="${i === b ? 'open' : i > b ? 'next' : run.steps.some((s, j) => s.b === i && s.kind === 'work' && run.res[j] && !run.res[j].skip) ? 'done' : 'miss'}"></i>`).join('');
+    $('#who').textContent = `${run.name}, ${b + 1} of ${n}`;
+    runEl.dataset.kind = st.kind;
+    $('#prev').disabled = !run.i; $('#plus').disabled = st.secs == null; $('#skip').disabled = rest;
+    $('#main').textContent = rest ? 'Skip rest' : 'Done';
+    drawPause();
+  }
+  function drawPause() {
+    const on = !!run.paused;
+    $('#pause').textContent = on ? 'Resume' : 'Pause'; $('#pause').classList.toggle('on', on);
+    if (on) runEl.dataset.paused = ''; else delete runEl.dataset.paused;
+    base.classList.toggle('off', on); neg.classList.toggle('off', on);
+  }
+
+  // The clock. Counted from the wall clock, never by ticks; it wakes only when a digit is due to change.
+  let timer = 0, rung = 0, text = '';
+  function paint() {
+    const st = step(), el = elapsed(), left = st.secs == null ? null : Math.ceil(Math.max(0, total() - el)), t = fmt(left == null ? el : left);
+    $('#sess').textContent = fmt((now() - run.t0) / 1000);
+    if (drawn !== run.i) return;
+    const hot = left != null && left <= 3 && !run.paused;
+    digs.forEach(d => {
+      if (d.textContent === t) return;
+      d.textContent = t; d.dataset.n = t.length; d.classList.toggle('hot', hot);
+      if (hot && left && !still.matches) play(d, [{ transform: 'scale(1.07)' }, { transform: 'none' }], { duration: 420, easing: OUT });
+    });
+  }
+  function tick() {
+    clearTimeout(timer); if (!run || view !== 'run') return;
+    const st = step(), el = elapsed(); let wait = 1000;
+    if (st.secs != null) {
+      const left = total() - el, c = Math.ceil(left);
+      if (!run.paused) {
+        if (c >= 1 && c <= 3 && c !== rung) { rung = c; beep(660, 0.12); }
+        if (left <= 0) { beep(990, 0.5); advance(false, true); return; }
+      }
+      wait = (left - c + 1) * 1000;
+    } else wait = (Math.floor(el) + 1 - el) * 1000;
+    paint();
+    timer = setTimeout(tick, run.paused ? 1000 : clamp(wait + 6, 16, 1000));
+  }
+
+  // The levels. Work with a time: ink rises out of the bar and has filled the stage when the time is up. Rest: the stage
+  // starts green and drains. `settle` ms go into getting there from wherever the ink is now, the rest is one straight run,
+  // so between two taps the phone moves the level by itself.
+  let topY = 0, botY = 0; // the stage, from the top of the app
+  function measure() {
+    const t = stage.offsetTop, h = stage.clientHeight; topY = t; botY = t + h;
+    neg.style.top = t + 'px'; neg.style.height = h + 'px';
+  }
+  function move(el, copy, ys, settle, ms, ease = GLIDE) { // ys: from, (where the straight run starts,) to
+    const end = ys[ys.length - 1], t = (y, s) => ({ transform: `translateY(${s * y}px)` });
+    for (const [x, s] of copy ? [[el, 1], [copy, -1]] : [[el, 1]]) {
+      x.getAnimations().forEach(a => a.cancel()); x.style.transform = t(end, s).transform;
+      if (!(ms > 0)) continue;
+      if (ys.length === 2) play(x, [t(ys[0], s), t(end, s)], { duration: ms, easing: settle ? ease : 'linear' });
+      else play(x, [{ ...t(ys[0], s), easing: GLIDE }, { ...t(ys[1], s), offset: settle / ms, easing: 'linear' }, t(end, s)], { duration: ms });
+    }
+    return el.getAnimations()[0] || null;
+  }
+  function flow(settle, covered) {
+    if (still.matches) settle = 0;
+    if (drawn !== run.i) drawFaces(); // the ink on its way up over the step before was cut short
+    const st = step(), rest = st.kind === 'rest', timed = st.secs != null, h = botY - topY;
+    const all = timed ? total() : 1, p = timed ? clamp(elapsed() / all, 0, 1) : 0, left = timed && !run.paused ? Math.max(0, (all - elapsed()) * 1000) : 0;
+    const from = shift(ink).m42, soon = clamp(p + settle / 1000 / all, 0, 1), y = q => botY - q * h;
+    if (timed && !rest) { if (left > settle) move(ink, neg, settle ? [from, y(soon), topY] : [y(p), topY], settle, left); else move(ink, neg, [from, left ? topY : y(p)], 1, left || settle); }
+    else move(ink, neg, [from, botY], 1, from < botY - 1 ? settle : 0);
+    const g = shift(green).m42;
+    if (rest) { if (covered || !settle) { if (left) move(green, null, [p * h, h], 0, left); else move(green, null, [p * h, p * h], 0, 0); } else if (left > settle) move(green, null, [g, soon * h, h], settle, left); else move(green, null, [g, left ? h : p * h], 1, left || settle); }
+    else move(green, null, [g, h], 1, g < h - 1 && !covered ? settle || 0 : 0);
+  }
+  // Ink up out of the bar over the whole screen; what is under it changes; `then` lets it down again.
+  function cover(then) {
+    if (still.matches) { then(); return; }
+    const from = Math.min(shift(ink).m42, app.clientHeight - keys.offsetHeight);
+    const done = () => { busy--; then(); };
+    busy++;
+    move(ink, neg, [from, 0], 1, 300, RISE).finished.then(done, done);
+  }
+
+  // The picture after a step has changed. A set that was done lets the ink up over it before the next step shows.
+  let turn = 0;
+  function show(how) {
+    const n = ++turn; rung = 0; turned = performance.now(); drawHead();
+    if (how === 'flood' && !still.matches) move(ink, neg, [shift(ink).m42, topY], 1, 240, RISE).onfinish = () => { if (n === turn && run) { drawFaces(); flow(520, true); } };
+    else {
+      const covered = how === 'full'; drawFaces(); flow(covered ? 520 : 380, covered);
+      if (!covered && !still.matches) for (const f of [base, neg]) play(f.firstElementChild, [{ transform: `translateX(${how === 'back' ? -28 : 28}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: OUT });
+    }
+    tick();
+  }
+
+  function startRun(key) {
+    const day = dayOf(key), steps = flatten(day); if (!steps.length) return;
+    run = { date: ymd(new Date()), day: key, name: day.name, blocks: day.blocks.map(b => b.name), steps, i: 0, t0: now(), s0: now(), paused: 0, extra: 0, res: [], cur: {} };
+    enterStep(); saveRun(); initAudio(); keepAwake(true); neg.innerHTML = '';
+    cover(() => { openRun(); flow(560, true); });
+  }
+  function openRun() {
+    view = app.dataset.view = 'run'; home.hidden = logEl.hidden = true; runEl.hidden = false; keepAwake(true);
+    showKeys('run'); disarm(); measure(); drawHead(); drawFaces(); tick();
+  }
+
+  function advance(skip, itself) {
+    // a block that ran out behind a locked screen ended when its time was up, not when the phone was opened again
+    const st = step(), over = st.secs == null ? 0 : Math.max(0, elapsed() - total()), r = { took: Math.round(elapsed() - over), skip: !!skip };
+    if (!skip && st.kind === 'work') {
+      if (run.cur.w != null) r.w = num(run.cur.w);
+      if (run.cur.r != null) r.r = num(run.cur.r);
+      if (run.cur.dist != null && run.cur.dist !== '') r.dist = num(run.cur.dist);
+    }
+    run.res[run.i] = r; run.i++;
+    if (run.i >= run.steps.length) { run.i--; return finish(true, now() - over * 1000); }
+    run.s0 = now(); run.paused = 0; run.extra = 0;
+    enterStep(); saveRun();
+    show(st.kind === 'rest' || skip ? 'on' : itself ? 'full' : 'flood');
+  }
+  function back() {
+    if (!run.i) return;
+    run.i--; run.res.length = run.i; run.s0 = now(); run.paused = 0; run.extra = 0; enterStep(); saveRun(); show('back');
+  }
+  function pause() {
+    if (run.paused) { run.s0 += now() - run.paused; run.paused = 0; initAudio(); } else run.paused = now();
+    saveRun(); drawPause(); flow(0); tick();
+  }
+
+  let armed = 0;
+  function disarm() { clearTimeout(armed); armed = 0; $('#end').textContent = 'End'; $('#end').classList.remove('sure'); }
+  function end() {
+    if (armed) { disarm(); run.res[run.i] = { took: Math.round(elapsed()), skip: true }; finish(false); return; }
+    $('#end').textContent = 'End now?'; $('#end').classList.add('sure'); armed = setTimeout(disarm, 3000);
+  }
+
+  function finish(done, at = now()) {
+    const blocks = run.blocks.map((name, bi) => {
+      const work = []; run.steps.forEach((st, j) => { if (st.b === bi && st.kind === 'work' && run.res[j]) work.push({ st, r: run.res[j] }); });
+      const out = { name, secs: work.reduce((a, x) => a + (x.r.skip ? 0 : x.r.took), 0), skipped: !work.length || work.every(x => x.r.skip) };
+      const sets = work.filter(x => !x.r.skip && (x.r.w != null || x.r.r != null)).map(x => ({ w: x.r.w == null ? null : x.r.w, r: x.r.r == null ? null : x.r.r }));
+      if (sets.length) out.sets = sets;
+      const dist = work.map(x => x.r.dist).find(v => v != null); if (dist != null) out.distance = dist;
+      return out;
+    });
+    const entry = { id: run.t0, date: run.date, day: run.day, name: run.name, start: new Date(run.t0).toISOString(),
+      mins: Math.max(1, Math.round((at - run.t0) / 60000)), done: !!done, blocks };
+    const any = blocks.some(b => !b.skipped);
+    if (any) { log.unshift(entry); store.set('wk-log-v1', log); readLog(); }
+    clearTimeout(timer); turn++; run = null; saveRun(); keepAwake(false); view = 'end';
+    if (done) beep(1320, 0.7);
+    cover(() => {
+      view = app.dataset.view = 'home'; runEl.hidden = true; home.hidden = false; base.innerHTML = neg.innerHTML = ''; showKeys('home');
+      drawWeek(ORDER.indexOf(entry.day)); move(green, null, [0, green.offsetHeight || 2000], 0, 0);
+      move(ink, neg, [0, app.clientHeight], 1, still.matches ? 0 : 620);
+      if (any && !still.matches) inkIn();
+      say(any ? 'Saved to the log' : 'Nothing done, nothing saved');
+    });
+  }
+  // the bars of the day that was just done are drawn in, block by block
+  function inkIn() {
+    const from = [{ transform: 'scaleX(0)' }, { transform: 'none' }], o = (j, k) => ({ duration: 520, delay: 240 + j * 80 + k * 30, easing: OUT, fill: 'backwards' });
+    flip.children[cur].querySelectorAll('.done').forEach((b, j) => play(b, from, o(j, 0)));
+    pages[cur].querySelectorAll('.block').forEach((li, j) => li.querySelectorAll('.bars .done').forEach((b, k) => play(b, from, o(j, k))));
+  }
+
+  // ---- the log, out ----
+  function exportText() {
+    return JSON.stringify({ app: 'workout', exported: new Date().toISOString(), schedule: SCHED.name || '', unit: unit(), distanceUnit: dunit(), sessions: log }, null, 1);
+  }
+  async function copyLog() {
+    const text = exportText();
+    try { await navigator.clipboard.writeText(text); say('Log copied. Paste it into the chat.'); }
+    catch (e) {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select();
+      let ok = false; try { ok = document.execCommand('copy'); } catch (e2) { ok = false; } ta.remove();
+      say(ok ? 'Log copied. Paste it into the chat.' : 'Could not copy here.');
+    }
+  }
+  async function saveLog() {
+    const name = `workout-log-${ymd(new Date())}.json`, text = exportText();
+    try {
+      const file = new File([text], name, { type: 'application/json' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file] }); return; } // (a title would go along as a message of its own)
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove(); say('Log file saved.');
+    } catch (e) { copyLog(); }
+  }
+
+  // ---- taps ----
+  function bump(el) {
+    if (drawn !== run.i) return; // the set is done, the ink is on its way up over it
+    const k = el.dataset.k, s = parseFloat(el.dataset.s) * (el.dataset.act === 'inc' ? 1 : -1), was = num(run.cur[k]) || 0;
+    const v = Math.max(0, Math.round((was + s) * 10) / 10); if (v === run.cur[k]) return;
+    run.cur[k] = v; saveRun(); const inp = document.getElementById('f-' + k); if (inp) inp.blur(); showNum(k);
+    if (!still.matches) play(base.querySelector(`.n[data-n="${k}"]`), [{ transform: `translateY(${s > 0 ? 9 : -9}px)`, opacity: .35 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: OUT });
+  }
+  // + and − held down keep counting
+  let hold = 0, held = null;
+  const release = () => { clearTimeout(hold); hold = 0; };
+  document.addEventListener('pointerdown', ev => {
+    release(); held = null;
+    const typed = document.activeElement; // an iPhone's number pad has no key that closes it: a tap next to the number does
+    if (typed && typed.matches('.val input') && !ev.target.closest('.val, button')) typed.blur();
+    const el = ev.target.closest('.pm[data-act]'); if (!el || !run || ev.button) return;
+    let n = 0; const again = () => { if (!run || !el.isConnected) return; held = el; bump(el); hold = setTimeout(again, ++n > 12 ? 45 : 95); };
+    hold = setTimeout(again, 420);
+  });
+  for (const t of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(t, release);
+
+  document.addEventListener('click', ev => {
+    const el = ev.target.closest('[data-act]'); if (!el || el.disabled || busy) return;
+    press(el.dataset.act, el);
+    if (run && view === 'run') { initAudio(); keepAwake(true); } // a phone gives a beep and a screen that stays on only to a tap
+  });
+  function press(act, el) {
+    if (act === 'day') { if (performance.now() - dropped > 300) goTo(ORDER.indexOf(el.dataset.day)); }
+    else if (view !== 'run') {
+      if (tooSoon()) return;
+      if (act === 'start') startRun(week[cur].key);
+      else if (act === 'log') openLog();
+      else if (act === 'week') closeLog();
+      else if (act === 'copy') copyLog();
+      else if (act === 'save') saveLog();
+    } else if (!run) return;
+    else if (act === 'inc' || act === 'dec') { if (held === el) held = null; else bump(el); }
+    else if (act === 'pause') pause();
+    else if (act === 'plus') { run.extra += 15; saveRun(); flow(320); tick(); }
+    else if (act === 'end') end();
+    else if (tooSoon()) return;
+    else if (act === 'done') advance(false);
+    else if (act === 'skip') advance(true);
+    else if (act === 'prev') back();
+  }
+  // a number is typed into a field nobody sees; the big digits show it, on ink while it is being typed
+  document.addEventListener('focusin', ev => { const k = ev.target.dataset && ev.target.dataset.k; if (k && ev.target.matches('input')) { ev.target.value = ''; ev.target.parentElement.classList.add('typing'); } });
+  document.addEventListener('focusout', ev => { const k = ev.target.dataset && ev.target.dataset.k; if (k && ev.target.matches('input')) { ev.target.parentElement.classList.remove('typing'); if (run) showNum(k); } });
+  document.addEventListener('input', ev => { const k = ev.target.dataset && ev.target.dataset.k; if (k && run && drawn === run.i) { run.cur[k] = ev.target.value.replace(',', '.'); saveRun(); showNum(k); } });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches('input')) ev.target.blur(); });
+
+  // an iPhone moves the whole screen up for its keyboard, and does not always bring it back
+  if (window.visualViewport) visualViewport.addEventListener('resize', () => {
+    const typed = document.activeElement;
+    if (visualViewport.scale < 1.01 && !(typed && typed.matches('input')) && (scrollY || visualViewport.offsetTop)) scrollTo(0, 0);
+  });
+
+  let sized = 0;
+  window.addEventListener('resize', () => { cancelAnimationFrame(sized); sized = requestAnimationFrame(() => { if (view === 'run' && run) { measure(); flow(0); } else if (view === 'home') fitWeek(); }); });
+
+  // The phone keeps the app in the background for days: coming back must show the right day and the newest schedule.
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) return;
+    if (run) { if (view === 'run') { keepAwake(true); tick(); if (run) flow(0); } return; }
+    if (SCHED && built !== ymd(new Date())) { drawWeek(); if (view === 'log') drawLog(); }
+    if (await loadSchedule()) renew();
+  });
+
+  // ---- start ----
+  async function loadSchedule(first) { // true when it brought something new
+    try {
+      const r = await (first || fetch('schedule.json', { cache: 'no-cache' })); if (!r || !r.ok) return false;
+      const s = await r.json(); if (!s || !s.days || JSON.stringify(s) === JSON.stringify(SCHED)) return false;
+      SCHED = s; store.set('wk-sched', s); return true;
+    } catch (e) { return false; }
+  }
+  // A new version of the app takes over by itself, but never in a session and never under a finger.
+  function keepUp() {
+    if (!('serviceWorker' in navigator) || !isSecureContext) return;
+    const sw = navigator.serviceWorker; let had = !!sw.controller, next = false, used = false, reg = null;
+    const swap = () => { if (next && !used && !run) { next = false; location.reload(); } };
+    sw.addEventListener('controllerchange', () => { if (had) { next = true; swap(); } had = true; });
+    document.addEventListener('pointerdown', () => { used = true; }, true);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { used = false; return; } swap(); if (reg) reg.update().catch(() => {}); });
+    sw.register('sw.js').then(r => { reg = r; }, () => {});
+  }
+  // The first picture: today, or the session that was left open. Its clock went on while the app was gone, as it does
+  // behind a locked screen: a stopwatch shows the whole time, a block whose time is up is over. Then it waits for Resume.
+  // A set starts its small clock afresh, and so does everything after four hours: by then it was forgotten, not running.
+  function begin() {
+    drawWeek(); if (!run) return;
+    const st = step();
+    if (elapsed() > 4 * 3600 || (st.secs == null && !st.up)) { run.s0 = now(); run.paused = run.extra = 0; }
+    openRun();
+    if (run && !run.paused) pause(); else if (run) flow(0);
+  }
+  function renew() { if (!built) begin(); else if (!run) drawWeek(built === ymd(new Date()) ? cur : null); }
+  async function boot() {
+    readLog();
+    if ($('#top').offsetHeight) document.documentElement.classList.add('old');
+    if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+    if (run && (!run.steps || !run.steps[run.i])) { run = null; saveRun(); }
+    if (SCHED && SCHED.days) begin(); // at once, from the last schedule: the new one follows if there is one
+    if (await loadSchedule(window.early)) renew();
+    if (!built) pager.innerHTML = '<div class="page on"><div class="leaf"><div class="in"><h1 class="title">Workout</h1><p class="note">The schedule could not be loaded. Open the app once with a connection.</p></div></div></div>';
+    keepUp();
+    setTimeout(() => { if (!audio) try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audio = new AC(); } catch (e) { audio = null; } }, 1200); // made ahead of time: it costs a frame or two at the first tap
+  }
+  boot();
+})();

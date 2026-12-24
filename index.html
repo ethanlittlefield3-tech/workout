@@ -3,26 +3,49 @@
 <head>
 <meta charset="utf-8">
 <title>Workout</title>
-<meta name="claude:search" content="A personal workout app for a phone. It shows the day's session as a list of blocks, runs a timer for each block and rest in order, and keeps a log of what was done. Dark green with an ember orange accent and a ring timer. A schedule, interval timer and training log.">
+<meta name="description" content="A personal workout app for a phone: the week's schedule, a timer and a log.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#0E1512">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#D9E3BB" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#272C17" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Workout">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-180.png">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="workout.css">
+<script>window.early = fetch('schedule.json', { cache: 'no-cache' }).catch(() => null); // asked for before anything else has loaded</script>
 </head>
 <body>
-<main id="app" aria-live="off"></main>
-<nav id="nav" aria-label="Sections">
-  <a href="#today" data-v="today">Today</a>
-  <a href="#week" data-v="week">Week</a>
-  <a href="#log" data-v="log">Log</a>
-</nav>
-<div id="run" hidden></div>
-<script src="app.js"></script>
+<div id="app" data-view="home">
+  <main id="home">
+    <div class="band"><div id="strip"></div></div>
+    <div id="pager"></div>
+  </main>
+  <main id="log" hidden></main>
+  <main id="run" hidden>
+    <div class="band"><div class="wide head">
+      <div id="stack" class="stk" aria-hidden="true"></div>
+      <p class="who"><b id="who"></b><span id="sess"></span></p>
+      <button id="end" data-act="end">End</button>
+    </div></div>
+    <div id="stage"><div id="green"></div><div id="base" class="face"></div></div>
+  </main>
+  <div id="ink" aria-hidden="true"><div id="neg" class="face neg"></div></div>
+  <p id="say" role="status"></p>
+  <div id="keys">
+    <div class="ks on" id="k-home"><button class="main" id="start" data-act="start" hidden>Start</button><button class="side" data-act="log">Log</button></div>
+    <div class="ks" id="k-log"><button data-act="copy" id="copy">Copy log</button><button data-act="save" id="save">Send log</button><button class="side" data-act="week">Week</button></div>
+    <div class="ks" id="k-run">
+      <div class="four"><button data-act="prev" id="prev">Back</button><button data-act="pause" id="pause">Pause</button><button data-act="plus" id="plus">+15 sec</button><button data-act="skip" id="skip">Skip</button></div>
+      <button class="main" id="main" data-act="done">Done</button>
+    </div>
+  </div>
+  <div id="top" aria-hidden="true"></div>
+</div>
+<script src="workout.js"></script>
 <script type="module">import { noZoom } from './nozoom.js'; noZoom();</script>
 </body>
 </html>

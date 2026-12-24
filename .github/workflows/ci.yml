@@ -19,7 +19,16 @@ jobs:
       - run: node tests/run.mjs
       - run: |
           mkdir _site
-          cp -r index.html app.js nozoom.js style.css sw.js schedule.json manifest.webmanifest icon.svg icon-180.png icon-512.png fonts _site/
+          cp -r index.html workout.js nozoom.js workout.css sw.js schedule.json manifest.webmanifest icon.svg icon-180.png icon-512.png fonts _site/
+          # What the first version's page asks for, under its old names: a phone that still has that page may open it once
+          # more while it moves over (README.md, "first/").
+          cp first/app.js first/style.css _site/ && cp first/oxanium.woff2 _site/fonts/
+          # The worker's stamp: a hash of the files in its SHELL, which it checks before it takes up a new version (sw.js).
+          set -o pipefail; cd _site
+          V=$(sha256sum $(grep '^const SHELL = ' sw.js | grep -o "'[^']*'" | tr -d "'" | grep -vxF 'schedule.json') | cut -c1-64 | sha256sum | cut -c1-12)
+          sed -i "s/^const V = 'dev';/const V = '$V';/" sw.js
+          grep "^const V = '$V';" sw.js # no stamp, no publishing
+      - run: node tests/offline.mjs _site
       - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with: { path: _site }

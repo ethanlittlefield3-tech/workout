@@ -18,20 +18,21 @@ Live: https://ethanlittlefield3-tech.github.io/workout/ (on an iPhone: open in S
 
 ## The widget
 
-The owner has a widget on the iPhone's Home Screen that shows this week from `schedule.json` and has a Done button. A widget cannot look into this app's storage, nor the app into the widget's, so the two meet in a private place: a Firestore database in the owner's own Google account, asked over its plain web address with no library (`sync.js`). The address holds a long random name, and that name is the only key: whoever has the address can read what is there and write to it (but not change a session or take one out). It is pasted in on the log page, stays on the phone (`wk-place-v1`), and is never in this repository or in a log that is sent. Without it the app talks to nobody.
+The owner has a widget on the iPhone's Home Screen that shows this week from `schedule.json` and has a Done button. A widget cannot look into this app's storage, nor the app into the widget's, so the two meet in a private place: a Firestore database in the owner's own Google account, asked over its plain web address with no library (`sync.js`). The address holds a long random name, and that name is the only key: whoever has the address can read what is there and write to it (but not change a session or take one out). It is pasted in on the log page, stays on the phone (`wk-place-v1`), and is never in this repository or in a log that is sent. Without it the app talks to nobody. It belongs in the app on the Home Screen, which has a storage of its own: in a browser any other page of the same site could read it, so there the app asks for it only if that is where the log is. Taking the app off the Home Screen takes the log and the address with it; pasted in again, the address brings the log back.
 
 What is there is one document, `workout/<name>`, and the log under it:
 
 | field | written by | what it says |
 | --- | --- | --- |
-| `app` | the app | this week by the log: for a date `done 1101` (a finished session) or `part 1000` (one that was ended early), a digit for each block |
+| `app` | the app | what the log says of a day, by its date: `done 1101` (a finished session) or `part 1000` (one that was ended early), a digit for each block. Only the days of the week at hand are written, the ones before stay |
 | `first` | the app | the date of the first session, so that no day before it counts as missed |
-| `widget` | the widget | the dates that were marked done on it. Undo takes one out |
+| `has` | the app | the ids of the sessions in `log/`: a phone sees by it that another one added some, or that the place was emptied |
+| `widget` | the widget | for a date that was marked done on it the name of that day's session, `false` once that was undone |
 | `log/<id>` | the app | one session, as JSON in the field `entry`. Once there it is never changed |
 
-Each side writes only its own part. The app sends what is new after a session, when it is opened or comes back into view, and as soon as there is a signal again; then it reads the marks (`wk-marks-v1`). A day marked on the widget counts as done and is no session: it has no bars, minutes or weights. The log on the phone stays the one that counts; on a new phone the address brings all of it back.
+Each side writes only its own part, and only the days and sessions it knows of, so an old copy of either wipes nothing. The app sends what is new after a session, when it is opened or comes back into view, and as soon as there is a signal again; then it reads the marks (`wk-marks-v1`) and the sessions it does not have. If the place cannot be reached, it tries again while the app is open, else the next time it is opened. A day marked on the widget is done in the week, but it is no session: in the log it has no bars, minutes or weights. The log on the phone stays the one that counts.
 
-The rules of the database are in `tests/store.cjs`, with the made-up name of the tests. They let nobody list what is there or open anything but that one name. `FIRESTORE=http://127.0.0.1:port node --test tests/sync.test.cjs` runs the same tests against Google's own emulator. If the address ever gets out: change the name in the rules, in the widget and on the phone, which then sends everything again.
+The rules of the database are in `tests/store.cjs`, with the made-up name of the tests. They let nobody list what is there or open anything but that one name. `FIRESTORE=http://127.0.0.1:port node --test tests/sync.test.cjs` runs the same tests against Google's own emulator. If the address ever gets out: first change the name in the rules, then paste the new address on the phone (which sends everything again), then change it in the widget.
 
 ## The schedule
 

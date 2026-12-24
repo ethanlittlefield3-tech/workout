@@ -2,7 +2,7 @@
 // database, answered as Google's servers answer them, and the rules that guard it. With FIRESTORE=http://127.0.0.1:port
 // the same tests talk to Google's own emulator in its place, so that this copy cannot drift from the real thing.
 const HOST = 'https://firestore.googleapis.com/v1/', PROJECT = 'made-up-project', NAME = 'MadeUpNameForTheTests0123456789ab';
-const DOCS = `projects/${PROJECT}/databases/(default)/documents`, AT = `${HOST}${DOCS}/workout/${NAME}`;
+const DOCS = `projects/${PROJECT}/databases/(default)/documents`, AT = `${HOST}${DOCS}/workout/${NAME}`; // (a second place in the same database: standIn('another name'))
 const RULES = `rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -25,13 +25,13 @@ function put(fields, [k, ...rest], from) { // one field of a write: set, or take
   put(fields[k].mapValue.fields = fields[k].mapValue.fields || {}, rest, from && from[k] && from[k].mapValue && from[k].mapValue.fields);
 }
 
-function standIn() {
-  const docs = new Map(), asked = [], mine = `workout/${NAME}`;
+function standIn(name = NAME) {
+  const docs = new Map(), asked = [], mine = `workout/${name}`;
   const reply = (status, body) => ({ ok: status < 300, status, json: async () => copy(body), text: async () => JSON.stringify(body) });
-  const no = (status, name) => reply(status, { error: { code: status, status: name } });
+  const no = (status, name, message = name) => reply(status, { error: { code: status, message, status: name } });
   const doc = p => ({ name: `${DOCS}/${p}`, fields: copy(docs.get(p)) });
   const place = {
-    at: AT, docs, asked, down: false, slow: 0,
+    at: AT.replace(NAME, name), docs, asked, down: false, slow: 0,
     async fetch(url, o = {}) {
       const u = new URL(url), path = decodeURIComponent(u.pathname).slice(4 + DOCS.length), how = o.method || 'GET'; asked.push(`${how} ${path}`);
       if (place.slow) await new Promise(r => setTimeout(r, place.slow));
@@ -42,14 +42,14 @@ function standIn() {
           const p = w.update.name.slice(DOCS.length + 1), old = next.get(p), log = p.startsWith(mine + '/log/');
           if (p !== mine && !log) return no(403, 'PERMISSION_DENIED');
           const fields = w.updateMask ? copy(old || {}) : copy(w.update.fields || {});
-          if (w.updateMask) for (const f of w.updateMask.fieldPaths) put(fields, steps(f), w.update.fields);
+          if (w.updateMask) for (const f of w.updateMask.fieldPaths || []) put(fields, steps(f), w.update.fields);
           if (log && old && !same(old, fields)) return no(403, 'PERMISSION_DENIED');
           next.set(p, fields);
         }
         docs.clear(); for (const [k, v] of next) docs.set(k, v);
         return reply(200, { writeResults: [], commitTime: new Date(0).toISOString() });
       }
-      if (how === 'GET' && path === '/' + mine) return docs.has(mine) ? reply(200, doc(mine)) : no(404, 'NOT_FOUND');
+      if (how === 'GET' && path === '/' + mine) return docs.has(mine) ? reply(200, doc(mine)) : no(404, 'NOT_FOUND', `Document (${DOCS}/${mine}) not found.`); // (the real one names it too)
       if (how === 'GET' && path === `/${mine}/log`) {
         const all = [...docs.keys()].filter(k => k.startsWith(mine + '/log/')).sort(), from = +u.searchParams.get('pageToken') || 0, n = Math.min(300, +u.searchParams.get('pageSize') || 20), page = all.slice(from, from + n);
         return reply(200, { ...(page.length ? { documents: page.map(doc) } : {}), ...(from + n < all.length ? { nextPageToken: String(from + n) } : {}) });
@@ -71,13 +71,15 @@ async function emulator(base) {
 
 const open = () => (process.env.FIRESTORE ? emulator(process.env.FIRESTORE) : standIn());
 
+// one write as anybody could make it who has the address, checked by nothing but the rules
+async function write(place, name, fields, fieldPaths) {
+  const r = await place.fetch(`${HOST}${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: [{ update: { name: `${DOCS}/workout/${NAME}${name}`, fields }, ...(fieldPaths ? { updateMask: { fieldPaths } } : {}) }] }) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+}
 // the widget's own requests, as its code makes them (it cannot share a file with the app)
 const widget = place => ({
-  mark: async (...days) => { // days: ['2026-12-24', true or false]
-    const r = await place.fetch(`${HOST}${DOCS}:commit`, { method: 'POST', body: JSON.stringify({ writes: [{ update: { name: `${DOCS}/workout/${NAME}`, fields: { widget: { mapValue: { fields: Object.fromEntries(days.filter(d => d[1]).map(d => [d[0], { booleanValue: true }])) } } } }, updateMask: { fieldPaths: days.map(d => 'widget.`' + d[0] + '`') } }] }) });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-  },
+  mark: days => write(place, '', { widget: { mapValue: { fields: Object.fromEntries(Object.entries(days).map(([d, name]) => [d, name ? { stringValue: name } : { booleanValue: false }])) } } }, Object.keys(days).map(d => 'widget.`' + d + '`')), // { '2026-12-24': 'Full body', '2026-12-25': false }
   sees: async () => { const f = (await (await place.fetch(AT)).json()).fields || {}; return Object.fromEntries(Object.entries((f.app || { mapValue: {} }).mapValue.fields || {}).map(([k, v]) => [k, v.stringValue])); },
 });
 
-module.exports = { open, standIn, widget, AT, RULES, HOST };
+module.exports = { open, standIn, widget, write, AT, RULES, HOST };

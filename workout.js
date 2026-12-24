@@ -160,11 +160,12 @@
   let cur = 0, week = [], cols = [], pages = [], leaves = [], sel = null, flip = null, pw = 0, cw = 0;
 
   const earliest = dates => dates.reduce((a, d) => (d < a ? d : a), '9');
+  const isStretch = e => !!SCHED.restDay && e.name === SCHED.restDay.name; // what a rest day offers: never a session of a workout that is moved to that day later
   function weekNow() { // this week as the log and the widget's marks have it: where it is in the plan, and its days
     const today = ymd(new Date()), at = Plan.weekAt(SCHED, today), dates = weekDates(at.state === 'before' ? SCHED.start : null), first = earliest([...log.map(e => e.date), ...Object.keys(marks)]);
     return [at, ORDER.map((key, i) => {
       const day = dayOf(key, at.days), what = day.extra || day, date = dates[i], when = date === today ? 0 : date < today ? -1 : 1;
-      const did = log.filter(e => Sync.planned(e) === date), marked = !day.extra && date in marks;
+      const did = log.filter(e => Sync.planned(e) === date && (e.name === what.name || !isStretch(e))), marked = !day.extra && date in marks;
       // a block is done when any session of this day, this week, has it (one that was finished before the schedule was
       // changed counts for the whole day); no day before the first one ever trained counts as missed
       const same = did.filter(e => e.name === what.name), old = did.some(e => e.done) && !same.length && !day.extra, steps = flatten(what);
@@ -229,7 +230,8 @@
     fitWeek(); mark();
   }
   function place(x) { sel.style.transform = `translateX(${x}px)`; flip.style.transform = `translateX(${-x}px)`; }
-  function fitWeek() { pw = pager.clientWidth; cw = strip.clientWidth / 7; if (!pw || !sel) return; pager.scrollLeft = cur * pw; place(cur * cw); }
+  function free() { [sel, flip].forEach(el => el.getAnimations().forEach(a => a.cancel())); } // from here on the ink stands where `place` puts it
+  function fitWeek() { pw = pager.clientWidth; cw = strip.clientWidth / 7; if (!pw || !sel) return; pager.scrollLeft = cur * pw; free(); place(cur * cw); }
   function mark() {
     cols.forEach((c, j) => c.setAttribute('aria-pressed', String(j === cur)));
     pages.forEach((p, j) => { p.classList.toggle('on', j === cur); p.setAttribute('aria-hidden', String(j !== cur)); });
@@ -238,8 +240,15 @@
   }
   function choose(i) { if (i === cur) return; cur = i; mark(); }
 
-  // a swipe: the block of ink goes with the finger
-  pager.addEventListener('scroll', () => { if (!pw || view !== 'home') return; const x = pager.scrollLeft / pw; place(x * cw); choose(clamp(Math.round(x), 0, 6)); }, { passive: true });
+  // A swipe: the block of ink goes with the finger. Where the browser can, the ink is tied to the pages as they start to
+  // move, and goes with them by itself: in Low Power Mode an iPhone runs a script 30 times a second at most, and the ink
+  // fell behind. A tap, a pull and a new size set it free again.
+  const swipe = window.ScrollTimeline ? new ScrollTimeline({ source: pager, axis: 'x' }) : null;
+  pager.addEventListener('scroll', () => {
+    if (!pw || view !== 'home' || pager.clientWidth !== pw) return; // (a phone that was just turned tells of a scroll first, and of its new size after that)
+    const x = pager.scrollLeft / pw; place(x * cw); choose(clamp(Math.round(x), 0, 6));
+    if (swipe && !(pull && pull.on) && !sel.getAnimations().length) [sel, flip].forEach((el, j) => el.animate({ transform: ['translateX(0px)', `translateX(${(j ? -6 : 6) * cw}px)`] }, { timeline: swipe, fill: 'both' })); // (px: WebKit rounds the box that a percentage is of)
+  }, { passive: true });
 
   // a tap on a day: the ink glides there, and the day it left makes way for the new one (it is the leaf inside the page
   // that moves: a browser snaps to where a page seems to be, so a page that moved would take the scroller along)
@@ -266,7 +275,7 @@
   strip.addEventListener('pointermove', e => {
     if (!pull || e.pointerId !== pull.id) return;
     const d = e.clientX - pull.x;
-    if (!pull.on) { if (Math.abs(d) < 6) return; pull.on = true; pull.x = e.clientX; try { strip.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ } pager.style.scrollSnapType = 'none'; return; }
+    if (!pull.on) { if (Math.abs(d) < 6) return; pull.on = true; pull.x = e.clientX; free(); place(pull.from); try { strip.setPointerCapture(e.pointerId); } catch (err) { /* gone already */ } pager.style.scrollSnapType = 'none'; return; }
     pager.scrollLeft = clamp(pull.from + d, 0, 6 * cw) / cw * pw; place(clamp(pull.from + d, 0, 6 * cw));
   });
   const drop = () => {
@@ -295,7 +304,7 @@
     return bits.join(', ');
   }
   // The days marked on the widget that have no session here: they count, but nobody knows more of them.
-  function onlyMarked() { const own = new Set(log.map(Sync.planned)); return Object.keys(marks).filter(d => !own.has(d)); }
+  function onlyMarked() { return Object.keys(marks).filter(d => !log.some(e => Sync.planned(e) === d && (e.name === marks[d] || !isStretch(e)))); }
   const planOf = date => (Plan.weekAt(SCHED, date).days || {})[DAYS[noon(date).getDay()]] || {}; // what the plan has on a day
   function drawLog() {
     const all = [...log, ...onlyMarked().map(date => ({ date, name: marks[date], marked: true }))].sort((a, b) => (a.date < b.date) - (a.date > b.date));
@@ -533,7 +542,7 @@
   let timer = 0, rung = 0, text = '';
   function paint() {
     const st = step(), el = elapsed(), left = st.secs == null ? null : Math.ceil(Math.max(0, total() - el)), t = fmt(left == null ? el : left);
-    $('#sess').textContent = fmt((now() - run.t0) / 1000);
+    $('#sess').textContent = fmt((now() - run.t0 - (run.gone || 0)) / 1000);
     if (drawn !== run.i) return;
     const hot = left != null && left <= 3 && !run.paused;
     digs.forEach(d => {
@@ -661,14 +670,14 @@
       return out;
     });
     const entry = { id: run.t0, date: run.date, day: run.day, name: run.name, start: new Date(run.t0).toISOString(),
-      mins: Math.max(1, Math.round((at - run.t0) / 60000)), done: !!done, blocks };
+      mins: Math.max(1, Math.round((at - run.t0 - (run.gone || 0)) / 60000)), done: !!done, blocks };
     const any = blocks.some(b => !b.skipped);
-    if (any) { log.unshift(entry); store.set('wk-log-v1', log); readLog(); }
+    if (any) { log = [entry, ...log.filter(e => e.id !== entry.id)].sort((a, b) => b.id - a.id); store.set('wk-log-v1', log); readLog(); } // (it may be there already: a phone put back from a backup)
     clearTimeout(timer); turn++; run = null; saveRun(); keepAwake(false); view = 'end'; sync();
     if (done) beep(1320, 0.7);
     cover(() => {
       view = app.dataset.view = 'home'; runEl.hidden = true; home.hidden = false; base.innerHTML = neg.innerHTML = ''; showKeys('home');
-      drawWeek(ORDER.indexOf(entry.day)); move(green, null, [0, green.offsetHeight || 2000], 0, 0);
+      drawWeek(Sync.planned(entry) < weekDates()[0] ? null : ORDER.indexOf(entry.day)); move(green, null, [0, green.offsetHeight || 2000], 0, 0);
       move(ink, neg, [0, app.clientHeight], 1, still.matches ? 0 : 620);
       if (any && !still.matches) inkIn();
       say(any ? 'Saved to the log' : 'Nothing done, nothing saved');
@@ -718,10 +727,10 @@
   const savePlace = () => store.set('wk-place-v1', shared), ids = () => [...new Set(log.map(e => e.id))].sort((a, b) => a - b);
   const mine = () => ({ app: Sync.board(weekNow()[1].filter(d => !d.day.extra).map(d => ({ date: d.date, part: d.own, full: d.full }))), first: log.length ? earliest(log.map(e => e.date)) : '' });
   // Tells the place of this week, and of the sessions that it does not have. `listed`: those that are on its list.
-  async function tell(listed) {
-    const w = mine(), all = ids(), news = log.filter(e => !shared.sent.includes(e.id));
+  async function tell(listed, w = mine()) {
+    const all = ids(), news = log.filter(e => !shared.sent.includes(e.id));
     await Sync.push(shared.at, { ...w, has: all.filter(id => !listed.includes(id)) }, news, ask);
-    shared.sent = all; shared.told = JSON.stringify(w); savePlace();
+    shared.sent = all; shared.told = JSON.stringify(mine()); savePlace();
   }
   // Sessions that are only in the place come into the log. (A phone that has no room left throws here, and nothing has changed.)
   function take(there) { const all = Sync.union(log, there); if (all === log) return false; localStorage.setItem('wk-log-v1', JSON.stringify(all)); log = all; readLog(); return true; }
@@ -730,12 +739,19 @@
   // what the place lacks is told again.
   async function meet(joining) {
     if (!joining && (log.some(e => !shared.sent.includes(e.id)) || JSON.stringify(mine()) !== shared.told)) await tell(shared.sent).catch(e => { if (!refused(e)) throw e; }); // (maybe refused only because it has one of the sessions in another form)
-    const got = await Sync.pull(shared.at, ask); let news = false;
-    if (got.none || !same(got.has, ids())) { const there = await Sync.entries(shared.at, ask); news = take(there); shared.sent = there.map(e => e.id); }
-    const w = mine(); if (got.none || ids().some(id => !got.has.includes(id)) || (w.first && w.first !== got.first) || Object.keys(w.app).some(d => w.app[d] !== got.app[d])) await tell(got.has);
-    Object.assign(shared, { told: JSON.stringify(w), on: now(), no: false }); savePlace();
-    if (!same(got.marks, marks)) { marks = got.marks; store.set('wk-marks-v1', marks); news = true; }
-    if (news && built && !run && view !== 'end') renew(true);
+    const got = await Sync.pull(shared.at, ask);
+    if (got.none || !same(got.has, ids())) { const there = await Sync.entries(shared.at, ask); if (take(there)) fresh(); shared.sent = there.map(e => e.id); }
+    const w = mine(); // (a day that was begun and has another workout since: what was said of it holds no more)
+    for (const d of weekNow()[1]) if (!d.day.extra && d.date in got.app && !(d.date in w.app) && log.some(e => Sync.planned(e) === d.date)) w.app[d.date] = 'part ' + '0'.repeat(d.own.length);
+    if (got.none || ids().some(id => !got.has.includes(id)) || (w.first && w.first !== got.first) || Object.keys(w.app).some(d => w.app[d] !== got.app[d])) await tell(got.has, w);
+    Object.assign(shared, { told: JSON.stringify(mine()), on: now(), no: false }); savePlace();
+    if (!same(got.marks, marks)) { marks = got.marks; store.set('wk-marks-v1', marks); fresh(); }
+  }
+  // What came in is drawn as soon as the week stands still: never under a swipe or a glide, which it would take back.
+  let due = 0;
+  function fresh() {
+    clearTimeout(due); if (!built || run || view === 'end') return; const x = pager.scrollLeft / pw;
+    if (view === 'home' && pw && (Math.abs(x - Math.round(x)) > 0.01 || leaves[cur].getAnimations().length)) due = setTimeout(fresh, 150); else renew(true);
   }
   async function sync() {
     if (!shared || !SCHED) return; if (meeting) { once = true; return; }
@@ -839,7 +855,7 @@
   // The phone keeps the app in the background for days: coming back must show the right day and the newest schedule.
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) return;
-    if (run) { if (view === 'run') { keepAwake(true); tick(); if (run) flow(0); } return; }
+    if (run) { if (view === 'run') { keepAwake(true); forgotten(); tick(); if (run) flow(0); } return; }
     if (SCHED && built !== ymd(new Date())) { closeAlt(0, true); drawWeek(); redraw(); }
     look(); if (await loadSchedule()) { renew(); sync(); }
   });
@@ -863,13 +879,20 @@
     document.addEventListener('visibilitychange', () => { if (document.hidden) { used = false; return; } swap(); if (reg) reg.update().catch(() => {}); });
     sw.register('sw.js').then(r => { reg = r; }, () => {});
   }
+  // Four hours in which nobody touched it: the session was forgotten, not running. That time is in none of its clocks, nor
+  // in the minutes that are logged, and what was running starts over. But a last block ended when its time was up, and the
+  // session with it.
+  function forgotten() {
+    const idle = now() - (run.paused || run.s0); if (idle < 4 * 3600e3 || (!run.paused && step().secs != null && run.i === run.steps.length - 1)) return;
+    run.gone = (run.gone || 0) + idle; run.s0 += idle; if (run.paused) run.paused += idle; else run.extra = 0;
+  }
   // The first picture: today, or the session that was left open. Its clock went on while the app was gone, as it does
   // behind a locked screen: a stopwatch shows the whole time, a block whose time is up is over. Then it waits for Resume.
-  // A set starts its small clock afresh, and so does everything after four hours: by then it was forgotten, not running.
+  // A set starts its small clock afresh.
   function begin() {
     drawWeek(); if (!run) return;
-    const st = step();
-    if (elapsed() > 4 * 3600 || (st.secs == null && !st.up)) { run.s0 = now(); run.paused = run.extra = 0; }
+    forgotten(); const st = step();
+    if (st.secs == null && !st.up) { run.s0 = now(); run.paused = run.extra = 0; }
     openRun();
     if (run && !run.paused) pause(); else if (run) flow(0);
   }

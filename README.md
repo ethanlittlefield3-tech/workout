@@ -24,7 +24,7 @@ What is there is one document, `workout/<name>`, and the log under it:
 
 | field | written by | what it says |
 | --- | --- | --- |
-| `app` | the app | what the log says of a day, by its date: `done 1101` (a finished session) or `part 1000` (one that was ended early), a digit for each block. Only the days of the week at hand are written, the ones before stay |
+| `app` | the app | what the log says of a day, by its date: `done 1101` (a finished session) or `part 1000` (one that was ended early), a digit for each block; `part 0000` takes it back when the day has got another workout since. Only the days of the week at hand are written, the ones before stay |
 | `first` | the app | the date of the first session, so that no day before it counts as missed |
 | `has` | the app | the ids of the sessions in `log/`: a phone sees by it that another one added some, or that the place was emptied |
 | `widget` | the widget | for a date that was marked done on it the name of that day's session, `false` once that was undone |

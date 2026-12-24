@@ -1,7 +1,7 @@
 // Plays a whole Monday at phone size on a clock moved by hand, then checks the log; then the week, the timer's odd
 // corners, and what an older version left behind on the phone.
-// Run: node tests/run.mjs   (serves the app folder itself; SHOTS=folder saves pictures, PART=1 to 10 plays one part;
-// parts 1 to 5 play the made-up week in tests/sample.json, 6 to 10 the plan itself, 8 to 10 with the private place played too)
+// Run: node tests/run.mjs   (serves the app folder itself; SHOTS=folder saves pictures, PART=1 to 11 plays one part;
+// parts 1 to 5 and 11 play the made-up week in tests/sample.json, 6 to 10 the plan itself, 8 to 10 with the private place played too)
 import { createRequire } from 'module';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const require = createRequire(import.meta.url);
@@ -22,6 +22,7 @@ async function phone({ at, keep, plan = sample, w = 390, h = 844, still = false,
   const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, serviceWorkers: 'block', reducedMotion: still ? 'reduce' : 'no-preference' });
   const p = await c.newPage(); p.setDefaultTimeout(8000);
   p.on('pageerror', e => errs.push(e.message)); p.on('request', r => { if (!r.url().startsWith(url) && !r.url().startsWith('blob:') && !(place && r.url().startsWith(Store.HOST))) outside.push(r.url()); });
+  await p.addInitScript(() => { window.frame = requestAnimationFrame.bind(window); }); // (the clock moved by hand has frames of its own, which are not those of the screen)
   if (!tab) await p.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
   await c.route('**/schedule.json', q => q.fulfill({ json: plan }));
   if (place) await c.route(Store.HOST + '**', async q => { const r = q.request(), x = await place.fetch(r.url(), { method: r.method(), body: r.postData() || undefined }).catch(() => null); // (what it answers is allowed to any page, as Google's servers do)
@@ -43,7 +44,7 @@ async function phone({ at, keep, plan = sample, w = 390, h = 844, still = false,
     bars: k => p.$$eval(`#strip [data-day=${k}] i`, a => a.map(i => i.className).join(' ')),
     block: n => p.$$eval('.page.on .block', (a, n) => [...a.find(x => x.querySelector('.n').textContent === n).querySelectorAll('.bars i')].map(i => i.className).join(' '), n),
     lock: async min => { await p.clock.fastForward(min * 60000); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await f.drawn(); }, // the phone is locked, and opened again
-    drop: async min => { await p.evaluate(ms => { const r = JSON.parse(localStorage.getItem('wk-run-v1')); r.s0 -= ms; r.t0 -= ms; localStorage.setItem('wk-run-v1', JSON.stringify(r)); }, min * 60000); await p.reload(); await f.there(); }, // the phone throws the app out, and it is opened again later
+    drop: async min => { await p.evaluate(ms => { const r = JSON.parse(localStorage.getItem('wk-run-v1')); r.s0 -= ms; r.t0 -= ms; if (r.paused) r.paused -= ms; localStorage.setItem('wk-run-v1', JSON.stringify(r)); }, min * 60000); await p.reload(); await f.there(); }, // the phone throws the app out, and it is opened again later
     shot: async n => { if (shots) await p.screenshot({ path: `${shots}/${n}.png` }); },
   };
   f.start = async () => { await p.tap('#start'); await p.waitForSelector('#dig'); await f.drawn(); };
@@ -162,7 +163,18 @@ parts.push(async ok => {
   await f.start(); await f.lock(25); ok(await f.name() === 'Squat', 'the same when the phone was only locked'); await end(); ok((await last()).blocks[0].secs === 300, 'with its own five minutes too');
   await f.start(); for (let i = 0; i < 60 && await f.name() !== 'Stretch'; i++) await f.step(await f.kind() === 'rest' ? '#main' : '#skip');
   await f.lock(180); { const e = await last(); ok(e.done && e.blocks.at(-1).secs === 300 && e.mins <= 6, `a last block that ends behind a locked screen ends the session then, not three hours later (${e.mins} min)`); }
+  // forgotten overnight: the night is not in its minutes, however he comes back and however often
+  const id = async () => (await f.saved('wk-run-v1')).t0, that = async id => (await f.saved('wk-log-v1')).find(e => e.id === id), over = async () => { const t = await id(); await end(); return that(t); };
+  await f.start(); for (let i = 0; i < 60 && await f.name() !== 'Stretch'; i++) await f.step(await f.kind() === 'rest' ? '#main' : '#skip');
+  { const t = await id(); await f.drop(720); await f.drawn(); const e = await that(t - 720 * 60000) || await over() || { blocks: [{}] }; ok(e.done && e.blocks.at(-1).secs === 300 && e.mins <= 6, `a last block is over too when the phone threw the app out, and it is opened the next morning (${e.done ? 'done' : 'ended early'}, ${e.mins} min)`); }
+  const squat = async () => { await f.start(); await p.clock.runFor(301000); await f.drawn(); };
+  await squat(); await f.drop(720); { const t = await f.text('#sess'), e = await over(); ok(/^5:\d\d$/.test(t) && !e.done && e.mins <= 6 && e.blocks[0].secs === 300, `a session forgotten at a set, and ended the next morning, has only the time that was trained (${e.mins} min, and ${t} on the screen)`); }
+  await squat(); await f.lock(720); { const e = await over(); ok(e.mins <= 6, `the same when the phone was only locked (${e.mins} min)`); }
+  await squat(); await f.tap('#pause'); await f.drop(600); await f.drop(600); await f.tap('#pause'); await f.step('#main'); await p.clock.runFor(120000); await f.drawn(); { const e = await over(); ok(e.mins >= 6 && e.mins <= 9 && e.blocks[1].secs < 60, `and when it was on Pause, and looked at once in between (${e.mins} min, the set ${e.blocks[1].secs} s)`); }
   await f.c.close();
+  // a session of Saturday's that ends after midnight on Sunday: that week is over
+  { const g = await phone({ at: '2026-12-27T23:50:00' }); await g.open(); await g.day('sat'); await g.start(); await g.lock(30); await g.step('#main'); await g.p.waitForTimeout(300); const e = (await g.saved('wk-log-v1'))[0], day = await g.p.evaluate(() => document.querySelector('.page.on').dataset.day);
+    ok(e.date === '2026-12-27' && e.day === 'sat' && day === 'mon' && await g.bars('sat') === 'next', `a session that ends after midnight on Sunday leads to today, not to the same day of the new week (${day}, ${await g.title()})`); await g.c.close(); }
 });
 
 // ---- what an older version left on the phone ----
@@ -376,7 +388,7 @@ parts.push(async ok => {
   await f.day('thu'); await short(); ok((await f.saved('wk-log-v1')).length === 2 && there() === 1, 'a session done with no signal is saved on the phone');
   place.down = false; await p.evaluate(() => window.dispatchEvent(new Event('online'))); const bits = await until(() => there() === 2) && (await w.sees())['2026-12-31'];
   ok(bits === 'part 1' + '0'.repeat(week.thu.blocks.length - 1), 'and goes to the place as soon as there is one, with the block that was done (' + bits + ')'); await p.clock.runFor(6000); await slid();
-  await f.start(); place.asked.length = 0; for (let i = 0; i < 80 && await p.isVisible('#run'); i++) await f.step(await f.name() === week.thu.blocks[1].name ? '#skip' : '#main');
+  await f.start(); for (let i = 0; i < 80 && await p.isVisible('#run'); i++) { place.asked.length = 0; await f.step(await f.name() === week.thu.blocks[1].name ? '#skip' : '#main'); } // (only what is asked after the last tap counts: an earlier question may still have been on its way)
   ok(await until(() => there() === 3) && (await w.sees())['2026-12-31'] === all('thu').replace('done 11', 'done 10'), 'a session that is finished in the app is done on the widget, also with a block left out (' + (await w.sees())['2026-12-31'] + ')');
   ok(place.asked[0].startsWith('POST'), 'and is sent before anything is asked');
   ok([...place.docs.values()].find(x => x.first).first.stringValue === '2026-12-29', 'the widget is told the first day of the log, not of its own marks');
@@ -421,6 +433,11 @@ parts.push(async ok => {
   await f.day('sat'); await w.mark({ '2026-12-30': week.wed.name }); await late(); await p.evaluate(() => { document.querySelector('.page.on .leaf').scrollTop = 90; }); const y = await top(); ok(y > 40 && await until(async () => await f.bars('wed') === bar('wed', 'done')) && await top() === y && await f.title() === week.sat.name, 'a mark that comes in late leaves the page where it is (' + y + ', ' + await top() + ')');
   await w.mark({ '2026-12-30': false }); await late(); await f.tap('.page.on .swap'); ok(await until(async () => await f.bars('wed') === bar('wed', 'miss')) && await p.isVisible('#alt') && await p.isVisible('#k-alt'), 'and a slip that is open'); await slid(); await p.tap('#k-alt button'); await slid();
   await w.mark({ '2026-12-30': week.wed.name }); await info(); await p.tap('.wk:nth-child(10)'); await slid(); await late(); ok(await until(async () => '2026-12-30' in (await f.saved('wk-marks-v1'))) && await p.waitForTimeout(100).then(() => f.text('#info .title')) === 'Week 10 of 12', 'and the week that is shown on the info page'); place.slow = 0; await p.tap('#k-info [data-act=week]'); await slid();
+  { const x = () => p.evaluate(() => { const x = document.querySelector('#pager'); return x.scrollLeft / x.clientWidth; }), to = v => p.evaluate(v => { const x = document.querySelector('#pager'); x.style.scrollSnapType = v % 1 ? 'none' : ''; x.scrollLeft = v * x.clientWidth; }, v);
+    await f.day('thu'); await w.mark({ '2026-12-30': false }); await to(3.4); await again(); const came = await until(async () => !('2026-12-30' in (await f.saved('wk-marks-v1')))); await p.waitForTimeout(120); const v = await x(); await to(4); await p.clock.runFor(1000);
+    ok(came && Math.abs(v - 3.4) < 0.01 && await until(async () => await f.bars('wed') === bar('wed', 'miss')) && await p.getAttribute('.page.on', 'data-day') === 'fri', `one that comes in under a swipe leaves the pages with the finger, and is there once they stand still (${v.toFixed(2)})`);
+    await p.clock.runFor(6000); await slid(); await w.mark({ '2026-12-30': week.wed.name }); const held = () => p.evaluate(() => document.querySelector('.page.on').held === true); await p.evaluate(() => { document.querySelector('#strip [data-day=sat]').click(); const x = document.querySelector('.page.on'); x.held = true; x.firstElementChild.getAnimations().forEach(a => a.pause()); }); await again(); const here = await until(async () => '2026-12-30' in (await f.saved('wk-marks-v1'))); await p.waitForTimeout(120); const kept = await held();
+    await p.evaluate(() => document.getAnimations().forEach(a => { if (a.playState === 'paused') a.finish(); })); await p.clock.runFor(1000); ok(here && kept && await until(async () => await f.bars('wed') === bar('wed', 'done')) && !await held() && await f.title() === week.sat.name, 'one that comes in while a page glides in lets it glide, and is there after that'); await p.clock.runFor(6000); await slid(); }
   await f.day('thu'); await f.start(); await w.mark({ '2026-12-30': false }); await p.evaluate(() => window.dispatchEvent(new Event('online'))); ok(await until(async () => !('2026-12-30' in (await f.saved('wk-marks-v1')))) && await p.isVisible('#run') && await f.name() === week.thu.blocks[0].name, 'one that comes in during a session leaves the session alone'); await f.tap('#end'); await f.tap('#end'); await f.drawn(); ok(await f.bars('wed') === bar('wed', 'miss'), 'and is in the week after it');
   await f.c.close();
 
@@ -461,6 +478,16 @@ parts.push(async ok => {
   { const { place, w, f, p, until, again } = await start('2026-12-30T20:00:00', { 'wk-log-v1': [early(wed, 2)] }); await f.open(); await until(async () => '2026-12-30' in await w.sees()); const was = (await w.sees())['2026-12-30'], next = JSON.parse(JSON.stringify(real)); next.weeks[0].days.wed.blocks.unshift({ type: 'timed', name: 'Something new', seconds: 60 }); f.replan(next); await again();
     ok(await until(async () => (await w.sees())['2026-12-30'] === was.replace(' ', ' 0')), 'a new schedule that comes in when the app is opened again is told to the widget (' + (await w.sees())['2026-12-30'] + ')'); await f.c.close(); }
 
+  const other = (day, as) => { const next = JSON.parse(JSON.stringify(real)); next.weeks[0].days[day] = next.weeks[0].days[as]; return next; }, stretch = date => ({ ...did(date, 'tue'), day: ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(date + 'T12:00').getDay()], name: real.restDay.name, mins: 7, blocks: real.restDay.blocks.map(b => ({ name: b.name, secs: 30, skipped: false })) });
+  { const { w, f, until, again } = await start('2026-12-31T20:00:00', { 'wk-log-v1': [early(did('2026-12-31', 'thu'), 3)] }); await f.open(); await until(async () => '2026-12-31' in await w.sees()); const was = (await w.sees())['2026-12-31']; f.replan(other('thu', 'sat')); await again();
+    ok(/^part 1110/.test(was) && await until(async () => !/1/.test((await w.sees())['2026-12-31'])) && await f.bars('thu') === bar('sat', 'open'), 'a day that was broken off and then got another workout is open again, on the widget too (' + was + ', ' + (await w.sees())['2026-12-31'] + ')'); await f.c.close(); }
+  { const { w, f, p, until, again, log } = await start('2027-01-01T12:00:00', { 'wk-log-v1': [stretch('2027-01-01')] }); await f.open(); ok(await f.title() === real.restDay.name || await f.title() === 'Rest day', 'a rest day'); f.replan(other('fri', 'sat')); await again();
+    ok(await until(async () => await f.bars('fri') === bar('sat', 'open')) && await p.textContent('#start') === 'Start' && !((await w.sees())['2027-01-01'] || '').includes('1'), 'a stretch on a rest day is not the workout that is moved to that day later (' + await f.sub() + ', ' + JSON.stringify(await w.sees()) + ')');
+    await w.mark({ '2027-01-01': week.sat.name }); await again(); ok(await until(async () => await f.bars('fri') === bar('sat', 'done')), 'and the widget can mark that one'); await log(); ok((await f.text('#log .sub')).startsWith('2 sessions'), 'the log has both (' + await f.text('#log .sub') + ')'); await f.c.close(); }
+  { const e = did('2026-12-31', 'thu', { id: Date.parse('2026-12-31T08:50:00') }), steps = [{ b: 0, name: week.thu.blocks[0].name, fields: [], kind: 'work', secs: null, up: true }];
+    const { f, place, until, there } = await start('2026-12-31T09:00:00', { 'wk-log-v1': [e, tue], 'wk-run-v1': { date: e.date, day: 'thu', name: e.name, blocks: [week.thu.blocks[0].name], i: 0, t0: e.id, s0: e.id, paused: 0, extra: 0, res: [], cur: {}, steps } }); await f.open(); await f.tap('#pause'); await f.step('#main');
+    const l = await f.saved('wk-log-v1'); ok(l.length === 2 && l[0].id === e.id && l[0].blocks.length === 1 && await until(() => there() === 2), `a phone put back from a backup, with a session open that had already been logged: it is in the log once (${l.length})`); await f.c.close(); }
+
   { const { f } = await start('2026-12-28T09:00:00', { 'wk-log-v1': [did('2026-12-28', 'tue')], 'wk-place-v1': null }); await f.open(); ok(await f.title() === 'Rest day' && (await f.sub()).startsWith('Wednesday: ' + week.wed.name), 'a session that was done ahead is not what comes next (' + await f.sub() + ')'); await f.c.close(); }
 
   for (const [keep, what] of [[{}, 'says where to set this up'], [{ 'wk-log-v1': [tue] }, 'takes the address if it is the one with the log']]) { const { f, p, log } = await start('2026-12-31T09:00:00', { 'wk-place-v1': null, ...keep }, { tab: true }); await f.open(); await log(); await f.shot(keep['wk-log-v1'] ? 'sync-tab-log' : 'sync-tab');
@@ -469,6 +496,42 @@ parts.push(async ok => {
   { const { f, p, place, log, paste, slid, until } = await start('2026-12-31T09:00:00', { 'wk-log-v1': [tue], 'wk-place-v1': null }); await put(place, { ...wed, note: 'x'.repeat(3e5) }); await p.addInitScript(() => { navigator.storage.persist = () => { window.asked = true; return Promise.resolve(true); }; }); await f.open(); ok(await p.evaluate(() => window.asked === true), 'the phone is asked to keep the log also when it runs out of room');
     await p.evaluate(() => { let n = 4e6, i = 0; while (n > 1000) try { localStorage.setItem('full' + i++, 'x'.repeat(n)); } catch (e) { n = n / 2 | 0; } }); await log(); place.slow = 400; await paste(place.at); await p.tap('[data-place]'); await until(async () => (await f.text('#say')).startsWith('Could not')); ok((await f.saved('wk-log-v1')).length === 1 && await p.locator('.session').count() === 1, 'a phone with no room left keeps its log as it was');
     ok(await p.inputValue('[data-place]') === '', 'and the address is not left in the field, also when it was tapped again'); await f.c.close(); }
+});
+
+// ---- the block of ink in the week: swiped, tapped, pulled ----
+parts.push(async ok => {
+  // Where the ink stands, in days from Monday; where the pages are; and how far any word on it is from the same word in the column below, which must never be seen to move.
+  const where = p => p.evaluate(() => { const box = s => document.querySelector(s).getBoundingClientRect(), mid = e => { const r = e.getBoundingClientRect(); return (r.left + r.right) / 2; }, s = box('#strip'), day = s.width / 7, pager = document.querySelector('#pager'), words = [...document.querySelectorAll('#strip button .sh, #strip button .wd')], ink = [...document.querySelectorAll('.flip .sh, .flip .wd')];
+    return { ink: (box('.sel').left - s.left) / day, page: pager.scrollLeft / pager.clientWidth, off: Math.max(...ink.map((x, i) => Math.abs(mid(x) - mid(words[i])))) }; });
+  const near = (a, b, by = 0.02) => Math.abs(a - b) < by, twoFrames = p => p.evaluate(() => new Promise(r => frame(() => frame(r))));
+  // Every frame of the screen from here on: the ink must never be off the week, nor jump. It is at most as fast as six days in a tenth of a second.
+  const film = p => p.evaluate(() => { const film = window.film = { on: true, at: [] }, strip = document.querySelector('#strip'), step = t => { if (!film.on) return; const s = strip.getBoundingClientRect(); film.at.push([t, (document.querySelector('.sel').getBoundingClientRect().left - s.left) / s.width * 7]); frame(step); }; frame(step); });
+  const cut = p => p.evaluate(() => { film.on = false; const a = film.at; return { n: a.length, low: Math.min(...a.map(x => x[1])), high: Math.max(...a.map(x => x[1])), fast: Math.max(0, ...a.slice(1).map((x, i) => Math.abs(x[1] - a[i][1]) / Math.max(16, x[0] - a[i][0]) * 1000)) }; });
+  const smooth = x => x.n > 8 && x.low > -0.02 && x.high < 6.02 && x.fast < 60, told = x => `${x.n} frames, ${x.low.toFixed(2)} to ${x.high.toFixed(2)}, ${x.fast.toFixed(0)} days a second at most`;
+  const rested = p => p.waitForFunction(() => { const x = document.querySelector('#pager'), at = x.scrollLeft / x.clientWidth; const same = window.lastAt === at; window.lastAt = at; return same && at === Math.round(at) && !document.getAnimations().some(a => a.effect.getComputedTiming().duration < 1000 && a.playState === 'running'); }, null, { polling: 120 });
+  for (const [how, before] of [['', null], [' (a browser that cannot tie it to the pages)', () => { delete window.ScrollTimeline; }]]) {
+    const f = await phone({ at: '2026-12-21T09:00:00' }), { p } = f; if (before) await p.addInitScript(before); await f.open();
+    const cdp = await f.c.newCDPSession(p), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: x == null ? [] : [{ x, y }] });
+    await p.evaluate(() => { const x = document.querySelector('#pager'); x.style.scrollSnapType = 'none'; x.scrollLeft = 2.4 * x.clientWidth; }); await twoFrames(p);
+    { const x = await where(p); ok(near(x.page, 2.4) && near(x.ink, 2.4) && x.off < 0.1, `with the pages between two days the ink is as far along the week, and the words on it stand still${how} (${x.page.toFixed(2)}, ${x.ink.toFixed(2)}, ${x.off.toFixed(2)})`); }
+    await p.evaluate(() => { const x = document.querySelector('#pager'); x.scrollLeft = 0; x.style.scrollSnapType = ''; }); await rested(p);
+    await touch('touchStart', 330, 500); for (let i = 1; i < 12; i++) { await touch('touchMove', 330 - i * 24, 500); await p.waitForTimeout(12); } { const x = await where(p); ok(x.page > 0.2 && near(x.ink, x.page, 0.15), `under the finger too${how} (${x.page.toFixed(2)}, ${x.ink.toFixed(2)})`); } await touch('touchEnd'); await rested(p);
+    { const x = await where(p); ok(x.page === 1 && near(x.ink, 1) && x.off < 0.1 && await f.title() === (sample.days || sample.weeks[0].days).tue.name, `a swipe ends on Tuesday, page and ink${how} (${x.page}, ${x.ink.toFixed(2)}, ${await f.title()})`); }
+    await film(p); await p.tap('#strip [data-day=sat]'); await p.waitForTimeout(90); { const x = await where(p); ok(x.page === 5 && x.ink > 1.02 && x.ink < 4.98 && x.off < 0.1, `a tap on Saturday: the ink glides there from where it was, and its words stand still${how} (${x.ink.toFixed(2)}, ${x.off.toFixed(2)})`); }
+    await p.tap('#strip [data-day=mon]'); await rested(p); { const x = await where(p), y = await cut(p); ok(near(x.ink, 0) && x.off < 0.1, `a second tap in the middle of it: it comes to rest on Monday${how} (${x.ink.toFixed(2)})`); ok(smooth(y) && y.high > 1.5, `and turns around where it was, with no jump in any frame${how} (${told(y)})`); }
+    { const s = await p.locator('#strip').boundingBox(), day = s.width / 7, y = s.y + 60, x0 = s.x + day / 2; await film(p); await p.mouse.move(x0, y); await p.mouse.down(); for (let i = 1; i <= 10; i++) await p.mouse.move(x0 + day * 0.34 * i, y); await twoFrames(p); const x = await where(p); ok(near(x.ink, 3.06, 0.05) && near(x.page, x.ink) && x.off < 0.1, `the ink goes with the finger that pulls it, and so do the pages${how} (${x.ink.toFixed(2)}, ${x.page.toFixed(2)})`);
+      await p.mouse.up(); await rested(p); const z = await where(p), v = await cut(p); ok(z.page === Math.round(x.ink) && near(z.ink, z.page), `let go, it lands on the nearest day${how} (${z.ink.toFixed(2)})`); ok(smooth(v), `no jump there either${how} (${told(v)})`); }
+    await p.waitForTimeout(400); await p.tap('[data-act=log]'); await p.waitForFunction(() => document.querySelector('#home').hidden); await p.waitForTimeout(400); await p.tap('#k-log [data-act=week]'); await p.waitForFunction(() => document.querySelector('#log').hidden); { const x = await where(p); ok(near(x.ink, x.page) && x.page === 3, `back from the log it is where it was${how} (${x.ink.toFixed(2)})`); }
+    await p.setViewportSize({ width: 844, height: 390 }); await rested(p); await twoFrames(p); { const x = await where(p); ok(x.page === 3 && near(x.ink, 3) && x.off < 0.1, `the phone turned on its side: still there${how} (${x.ink.toFixed(2)})`); }
+    await f.c.close();
+  }
+  { // An iPhone that saves its battery runs scripts 30 times a second, and the pages go on at 60: so once a swipe is on its way, no script stands between the two.
+    const f = await phone({ at: '2026-12-21T09:00:00' }), { p } = f; await p.addInitScript(() => window.addEventListener('scroll', e => { if (window.deaf) e.stopImmediatePropagation(); }, true)); await f.open();
+    const go = (to, deaf) => p.evaluate(([to, deaf]) => { window.deaf = deaf; const x = document.querySelector('#pager'); x.style.scrollSnapType = 'none'; x.scrollLeft = to * x.clientWidth; }, [to, deaf]);
+    await go(0.1, false); await twoFrames(p); await go(4.5, true); await twoFrames(p); { const x = await where(p); ok(near(x.ink, 4.5) && x.off < 0.1, `once a swipe has begun the ink goes with the pages by itself, with no script told of it (${x.page.toFixed(2)}, ${x.ink.toFixed(2)})`); }
+    await go(2, false); await twoFrames(p); const s = await p.locator('#strip').boundingBox(), day = s.width / 7, y = s.y + 60, x0 = s.x + day * 2.5; await film(p); await p.mouse.move(x0, y); await p.mouse.down(); for (let i = 1; i <= 6; i++) await p.mouse.move(x0 + day * 0.4 * i, y); await twoFrames(p);
+    { const x = await where(p); ok(near(x.ink, 4, 0.05) && near(x.page, x.ink) && x.off < 0.1, `a pull right after a swipe: it goes with the finger (${x.ink.toFixed(2)}, ${x.page.toFixed(2)})`); } await p.mouse.up(); await rested(p); { const x = await where(p), v = await cut(p); ok(x.page === 4 && near(x.ink, 4) && smooth(v), `and lands on Friday, with no jump (${told(v)})`); }
+    await f.c.close(); }
 });
 
 const found = await Promise.all(parts.filter((_, i) => !process.env.PART || +process.env.PART === i + 1).map(async part => { const a = []; try { await part((c, m) => a.push([c, m])); } catch (e) { a.push([false, 'stopped: ' + e.message.split('\n')[0] + ' ' + (e.stack.match(/run\.mjs:\d+/) || '')]); } return a; }));

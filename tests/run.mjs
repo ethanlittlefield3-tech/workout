@@ -381,6 +381,11 @@ parts.push(async ok => {
   const key = place.docs; place.fetch = async () => ({ ok: false, status: 403, json: async () => ({}) }); await again(); await log();
   ok(await until(async () => (await f.text('#log')).includes('The private address was refused')), 'a key that was changed is told on the log page'); await f.shot('sync-refused'); ok(key.size === n, 'and nothing is lost');
   await f.c.close();
+
+  // a phone with nothing logged yet
+  const bare = Store.standIn(); f = await phone({ at: '2026-12-24T09:00:00', plan: real, place: bare }); p = f.p; await f.open(); await log(); await paste(bare.at); ok(await said('Synced with the widget'), 'an empty log can be synced too');
+  ok(JSON.stringify([...bare.docs.values()]) === '[{"app":{"mapValue":{"fields":{}}},"first":{"stringValue":""}}]', 'and the widget is told that there is no first day yet (' + JSON.stringify([...bare.docs.values()]) + ')');
+  await f.c.close();
 });
 
 const found = await Promise.all(parts.filter((_, i) => !process.env.PART || +process.env.PART === i + 1).map(async part => { const a = []; try { await part((c, m) => a.push([c, m])); } catch (e) { a.push([false, 'stopped: ' + e.message.split('\n')[0] + ' ' + (e.stack.match(/run\.mjs:\d+/) || '')]); } return a; }));

@@ -716,7 +716,7 @@
   const refused = e => /^HTTP 40[0134]/.test(e.message);
   const savePlace = () => store.set('wk-place-v1', shared);
   async function meet() { // first what is new here, in one request: the app may be closed right after a session
-    const mine = { app: Sync.board(weekNow()[1].filter(d => !d.day.extra).map(d => ({ date: d.date, part: d.own, full: d.full }))), first: earliest(log.map(e => e.date)) }, told = JSON.stringify(mine), news = log.filter(e => !shared.sent.includes(e.id));
+    const mine = { app: Sync.board(weekNow()[1].filter(d => !d.day.extra).map(d => ({ date: d.date, part: d.own, full: d.full }))), first: log.length ? earliest(log.map(e => e.date)) : '' }, told = JSON.stringify(mine), news = log.filter(e => !shared.sent.includes(e.id));
     if (news.length || told !== shared.told) { await Sync.push(shared.at, mine, news, ask); shared.sent.push(...news.map(e => e.id)); shared.told = told; savePlace(); }
     const got = await Sync.pull(shared.at, ask); Object.assign(shared, { on: now(), no: false }); savePlace();
     if (JSON.stringify(got.marks) === JSON.stringify(marks)) return;

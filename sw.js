@@ -5,7 +5,7 @@
 const V = 'dev';
 const CACHE = 'workout-' + V, SLOW = 3000;
 // (kept on one line: the publishing step in ci.yml reads it)
-const SHELL = ['index.html', 'workout.css', 'workout.js', 'plan.js', 'nozoom.js', 'schedule.json', 'icon.svg', 'icon-180.png', 'manifest.webmanifest', 'fonts/inter.woff2'];
+const SHELL = ['index.html', 'workout.css', 'workout.js', 'plan.js', 'sync.js', 'nozoom.js', 'schedule.json', 'icon.svg', 'icon-180.png', 'manifest.webmanifest', 'fonts/inter.woff2'];
 
 // the stamp a set of files should have (the schedule changes without a new version)
 const sha = async data => [...new Uint8Array(await crypto.subtle.digest('SHA-256', data))].map(n => n.toString(16).padStart(2, '0')).join('');

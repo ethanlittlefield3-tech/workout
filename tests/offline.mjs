@@ -15,6 +15,8 @@ if (given) fs.cpSync(given, site, { recursive: true });
 else { for (const f of list) fs.cpSync(path.join(repo, f), at(f), { recursive: true }); for (const [f, as] of [['app.js', 'app.js'], ['style.css', 'style.css'], ['oxanium.woff2', 'fonts/oxanium.woff2']]) fs.cpSync(path.join(repo, 'first', f), at(as)); }
 const SW = fs.readFileSync(at('sw.js'), 'utf8'), SHELL = SW.match(/^const SHELL = \[(.*)\];$/m)[1].replace(/['\s]/g, '').split(',');
 const missing = SHELL.filter(f => !fs.existsSync(at(f))); ok(!missing.length, 'every file the phone keeps is published' + (missing.length ? ', but not ' + missing : ''));
+{ const page = fs.readFileSync(at('index.html'), 'utf8'), wants = [...page.matchAll(/<(?:script|link)[^>]* (?:src|href)="([^"]+)"|from '\.\/([^']+)'/g)].map(m => m[1] || m[2]), not = wants.filter(f => !SHELL.includes(f));
+  ok(wants.length > 6 && !not.length, 'and every file the page asks for is one that the phone keeps' + (not.length ? ', but not ' + not : '')); }
 if (missing.length) process.exit(1);
 const sha = d => createHash('sha256').update(d).digest('hex');
 const stampOf = () => sha(SHELL.filter(f => f !== 'schedule.json').map(f => sha(fs.readFileSync(at(f))) + '\n').join('')).slice(0, 12); // (as sw.js and ci.yml do it)
@@ -62,6 +64,7 @@ const look = p => p.evaluate(async () => {
   return new Promise(done => { const see = () => { if (['activated', 'redundant'].includes(w.state)) done(w.state); }; w.addEventListener('statechange', see); see(); });
 }).catch(() => 'activated'); // (the page went away under it: it loads again when it is taken over)
 
+const LOG = '[{"id":1798000000000,"date":"2026-12-23","day":"wed","name":"Push day","start":"2026-12-23T13:46:40.000Z","mins":52,"done":true,"blocks":[{"name":"Warm-up","secs":300,"skipped":false}]}]';
 const stamped = SW.match(/^const V = '(.*?)';/m)[1], v1 = stamped === 'dev' ? publish() : stamped;
 const c = await phone(); let p = await open(c);
 ok(await shows(p) && await taken(p, v1), 'the first visit puts the app on the phone');
@@ -70,8 +73,9 @@ await p.close(); asked = []; p = await open(c); await p.waitForTimeout(500);
 { const net = asked.filter(f => f !== 'sw.js' && f !== 'schedule.json'); ok(await shows(p) && !net.length, 'the next visit opens from the phone' + (net.length ? ', but asked for ' + net : '')); }
 replan('Second'); ok(stampOf() === v1 && await plan(p) === 'Second', 'a new schedule is there at once and needs no new version');
 
-await p.close(); await down(); p = await open(c);
+await p.evaluate(l => localStorage.setItem('wk-log-v1', l), LOG); await p.close(); await down(); p = await open(c);
 ok(await shows(p) && await all(p), 'with no signal the app opens, every file of it');
+await p.click('#keys [data-act=log]'); ok(await p.waitForSelector('#log .session', { timeout: 3000 }).then(() => true, () => false) && await p.evaluate(() => localStorage.getItem('wk-log-v1')) === LOG, 'and has the log as it was');
 ok(await plan(p) === 'Second', 'and has the last schedule');
 await up('mute'); const ms = [];
 for (let i = 0; i < 3; i++) { await p.close(); p = await open(c); ms.push(Math.round(await p.evaluate(() => performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd))); }
@@ -98,7 +102,6 @@ for (const f of ['nozoom.js', 'icon.svg', 'icon-180.png', 'manifest.webmanifest'
 for (const f of ['index.html', 'app.js', 'style.css', 'sw.js']) fs.cpSync(path.join(repo, 'first', f), path.join(first, f));
 fs.cpSync(path.join(repo, 'first/oxanium.woff2'), path.join(first, 'fonts/oxanium.woff2'));
 fs.cpSync(path.join(repo, 'tests/sample.json'), path.join(first, 'schedule.json')); // (one repeating week: the plan's twelve weeks are news to it)
-const LOG = '[{"id":1798000000000,"date":"2026-12-23","day":"wed","name":"Push day","start":"2026-12-23T13:46:40.000Z","mins":52,"done":true,"blocks":[{"name":"Warm-up","secs":300,"skipped":false}]}]';
 const move = async ({ wait = {}, stale = [] }) => { // wait: files that take long, in ms; stale: old ones GitHub still hands out
   let moved = false; const said = [];
   const s2 = http.createServer((q, s) => { const f = asks(q); setTimeout(() => send(moved && !stale.includes(f) ? site : first, f, s), moved ? wait[f] || 0 : 0); }); await new Promise(r => s2.listen(0, r));
@@ -107,7 +110,7 @@ const move = async ({ wait = {}, stale = [] }) => { // wait: files that take lon
   const sees = p => p.waitForFunction(() => { const seen = q => [...document.querySelectorAll(q)].some(e => e.checkVisibility()), at = q => getComputedStyle(document.querySelector(q)).backgroundColor;
     if (!document.body || !seen('.title') || !seen('[data-act=start]')) return false; return at('body') === 'rgb(14, 21, 18)' && seen('#nav a') ? 'old' : document.querySelector('#pager') && at('#keys') === 'rgb(30, 33, 14)' && seen('#keys [data-act=log]') ? 'new' : false; }, null, { timeout: 12000 }).then(h => h.jsonValue(), () => 'nothing whole');
   let p = await visit(); await taken(p, 'v2'); await p.evaluate(l => localStorage.setItem('wk-log-v1', l), LOG); await p.close(); p = await visit(); await sees(p); await p.waitForTimeout(300); await p.close();
-  moved = true; p = await visit(); const one = await sees(p), over = await taken(p, v3); await p.close(); p = await visit(); const two = await sees(p);
+  moved = true; p = await visit(); const one = await sees(p); await taken(p, v3); await p.close(); p = await visit(); const two = await sees(p), over = await kept(p) === 'workout-' + v3;
   const log = await p.evaluate(() => localStorage.getItem('wk-log-v1')); await c.close(); s2.closeAllConnections(); s2.close();
   return [one, two, over && log === LOG && !said.length ? 'fine' : said[0] || 'not moved over'].join();
 };

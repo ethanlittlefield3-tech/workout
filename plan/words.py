@@ -57,7 +57,8 @@ SWAPS = {
     "Box step-overs": [["No box", "Step-ups on a stair, switching legs."]],
     # Runs
     "Easy run": [["Bad weather", "Treadmill, same running and walking minutes."],
-                 ["Sore legs", "Walk uphill on the treadmill, or ride a bike, for the same minutes."]],
+                 ["Bad weather and no treadmill", "Walk up and down a flight of stairs for the running minutes, step in place for the walking ones."],
+                 ["Sore legs", "Walk the same minutes, uphill if you can, or ride a bike."]],
     "Quick 1, easy 2": [["On the treadmill", "Go about 1.5 mph faster for the quick minute, then back down."],
                         ["No running today", "Walk a steep incline for the quick minute, flat for the easy two."]],
     "Race effort": [["On the treadmill", "Same effort at a 1 percent incline."],

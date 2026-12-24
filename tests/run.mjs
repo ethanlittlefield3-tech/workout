@@ -223,6 +223,9 @@ parts.push(async ok => {
   { const l = await f.saved('wk-log-v1'); ok(l.length === 1 && l[0].done && l[0].name === lead.thu.name && l[0].date === '2026-12-24' && l[0].blocks.find(b => b.name === 'Push-ups').sets.length === 3, 'it runs to the end and is in the log, with its push-ups'); }
   ok(await f.bars('thu') === bar(lead.thu, 'done'), 'and the week shows it was done');
   const kept = await f.saved('wk-log-v1'); await f.c.close();
+  { const { before, ...older } = real; f = await phone({ at: '2026-12-24T15:00:00', plan: real, keep: { 'wk-sched': older } }); p = f.p; await f.open(); await p.waitForFunction(() => 'before' in JSON.parse(localStorage.getItem('wk-sched'))); await slid(); }
+  ok(await f.title() === lead.thu.name && await p.isVisible('#start'), 'a phone that still had the schedule without them goes to today when they arrive');
+  await f.c.close();
   f = await phone({ at: '2026-12-26T09:00:00', plan: real, keep: { 'wk-log-v1': kept } }); p = f.p; await f.open(); await f.shot('before-saturday');
   ok(await f.title() === lead.sat.name && await f.bars('thu') === bar(lead.thu, 'done') && await f.bars('fri') === bar(lead.fri, 'miss'), 'on Saturday the days before it are done or missed like any other');
   await f.c.close();

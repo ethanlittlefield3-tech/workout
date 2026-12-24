@@ -802,7 +802,8 @@
     if (run && !run.paused) pause(); else if (run) flow(0);
   }
   function redraw() { if (view === 'log') drawLog(); if (view === 'info' && !infoEl.contains(document.activeElement)) { drawInfo(plan.i); fitInfo(); } }
-  function renew() { if (!built) begin(); else if (!run) { closeAlt(0, true); drawWeek(built === ymd(new Date()) ? cur : null); redraw(); } }
+  // (the day that is shown stays, unless the new schedule has another week there: then it goes to today)
+  function renew() { if (!built) begin(); else if (!run) { const was = plan.i + plan.state, at = Plan.weekAt(SCHED, ymd(new Date())); closeAlt(0, true); drawWeek(built === ymd(new Date()) && was === at.i + at.state ? cur : null); redraw(); } }
   async function boot() {
     readLog();
     if ($('#top').offsetHeight) document.documentElement.classList.add('old');

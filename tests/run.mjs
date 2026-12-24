@@ -1,6 +1,7 @@
 // Plays a whole Monday at phone size on a clock moved by hand, then checks the log; then the week, the timer's odd
 // corners, and what an older version left behind on the phone.
-// Run: node tests/run.mjs   (serves the app folder itself; SHOTS=folder saves pictures, PART=1 to 5 plays one part)
+// Run: node tests/run.mjs   (serves the app folder itself; SHOTS=folder saves pictures, PART=1 to 7 plays one part;
+// parts 1 to 5 play the made-up week in tests/sample.json, 6 and 7 the plan itself)
 import { createRequire } from 'module';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const require = createRequire(import.meta.url);
@@ -11,15 +12,16 @@ const srv = http.createServer((q, s) => { let p = path.join(root, decodeURICompo
   fs.readFile(p, (e, d) => { if (e) { s.writeHead(404); s.end(); } else { s.writeHead(200, { 'content-type': types[path.extname(p)] || 'text/plain' }); s.end(d); } }); });
 await new Promise(r => srv.listen(0, r)); const url = `http://localhost:${srv.address().port}/`;
 let fails = 0; const say = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
+const sample = JSON.parse(fs.readFileSync(path.join(root, 'tests/sample.json'))), real = JSON.parse(fs.readFileSync(path.join(root, 'schedule.json')));
 const shots = process.env.SHOTS, errs = [], outside = [];
 const b = await chromium.launch();
 
 // A phone. Everything on it is asked for through what a person sees or taps; `at` sets its clock, `keep` its storage.
-async function phone({ at, keep, plan, w = 390, h = 844, still = false } = {}) {
+async function phone({ at, keep, plan = sample, w = 390, h = 844, still = false } = {}) {
   const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, serviceWorkers: 'block', reducedMotion: still ? 'reduce' : 'no-preference' });
   const p = await c.newPage(); p.setDefaultTimeout(8000);
   p.on('pageerror', e => errs.push(e.message)); p.on('request', r => { if (!r.url().startsWith(url) && !r.url().startsWith('blob:')) outside.push(r.url()); });
-  if (plan) await c.route('**/schedule.json', q => q.fulfill({ json: plan }));
+  await c.route('**/schedule.json', q => q.fulfill({ json: plan }));
   if (keep) await p.addInitScript(k => { if (!sessionStorage.kept) { sessionStorage.kept = 1; for (const n in k) localStorage.setItem(n, JSON.stringify(k[n])); } }, keep);
   await p.clock.install({ time: new Date(at) });
   const text = s => p.textContent(s).then(t => t.trim());
@@ -32,7 +34,7 @@ async function phone({ at, keep, plan, w = 390, h = 844, still = false } = {}) {
     saved: k => p.evaluate(n => JSON.parse(localStorage.getItem(n)), k),
     // the state changes at the tap, the picture up to a second later: wait for the picture of this step
     drawn: async () => { await p.waitForFunction(() => { const r = JSON.parse(localStorage.getItem('wk-run-v1')); const n = document.querySelector('#name'); if (!r) return document.querySelector('#run').hidden && !document.querySelector('#home').hidden;
-      const s = r.steps[r.i]; return n && n.textContent === (s.kind === 'rest' ? 'Rest' : s.name) && document.querySelector('#who').textContent.includes(','); }); await p.waitForTimeout(360); },
+      const s = r.steps[r.i]; return n && n.textContent === (s.kind === 'rest' ? s.label || 'Rest' : s.name) && document.querySelector('#who').textContent.includes(','); }); await p.waitForTimeout(360); },
     tap: async s => { await p.tap(s); }, day: async k => { await p.tap(`#strip [data-day=${k}]`); await p.waitForFunction(d => document.querySelector('.page.on')?.dataset.day === d && !document.getAnimations().some(a => a.effect.getComputedTiming().duration < 1000 && a.playState === 'running'), k); },
     bars: k => p.$$eval(`#strip [data-day=${k}] i`, a => a.map(i => i.className).join(' ')),
     block: n => p.$$eval('.page.on .block', (a, n) => [...a.find(x => x.querySelector('.n').textContent === n).querySelectorAll('.bars i')].map(i => i.className).join(' '), n),
@@ -91,7 +93,7 @@ parts.push(async ok => {
   ok(await f.text('.cal .did') === '21' && await f.text('#log .title') === 'December' && (await f.text('.session')).includes('bench press 135 lb'), 'the log marks the 21st and lists the session');
   await p.waitForTimeout(500); await f.shot('log');
   await f.tap('[data-act=week]'); await p.waitForFunction(() => document.querySelector('#log').hidden);
-  await f.day('wed'); ok(await f.title() === 'Rest day' && (await f.sub()).startsWith('Thursday: Pull day, 5 blocks') && !(await p.isVisible('#start')), 'a rest day says what comes after it and cannot be started');
+  await f.day('wed'); ok(await f.title() === 'Rest day' && (await f.sub()).startsWith('Thursday: Pull day') && !(await p.isVisible('#start')), 'a rest day says what comes after it and cannot be started');
   await f.day('sat'); await f.start();
   await p.clock.runFor(125500); { const v = await f.dig(); ok(/^2:0[5-9]$/.test(v), 'the stopwatch counts up (' + v + ')'); }
   await p.fill('#f-dist', '3.2'); ok(await f.text('#base .n[data-n=dist]') === '3.2', 'a distance can be typed');
@@ -199,6 +201,104 @@ parts.push(async ok => {
   await p.fill('#f-dist', '3.1'); await p.clock.runFor(1201000); await f.drawn(); const l = await f.saved('wk-log-v1');
   ok(l.length === 1 && l[0].blocks[9].distance === 3.1 && l[0].blocks[1].secs >= 0 && !l[0].blocks[1].skipped && l[0].blocks[2].skipped, 'a timed run with a distance ends by itself and keeps the distance; with less motion everything still works');
   await f.c.close();
+});
+
+// ---- the plan: the week by the date, other ways to do an exercise, best sets ----
+parts.push(async ok => {
+  let f = await phone({ at: '2026-12-24T09:00:00', plan: real }), { p } = f; const slid = () => p.waitForTimeout(500);
+  await f.open();
+  ok(await f.title() === 'Legs and jumps' && (await f.text('.page.on .plan')).includes('Week 1 of 12, from Monday, December 28'), 'before the plan starts, its first workout is up, with the day it starts');
+  ok(!(await p.textContent('#strip')).includes('Today') && await f.bars('tue') === Array(8).fill('next').join(' '), 'and nothing of it is due or missed yet');
+  await f.c.close();
+
+  const wed = real.weeks[9].days.wed; f = await phone({ at: '2027-03-03T06:00:00', plan: real }); p = f.p; await f.open();
+  ok(await f.title() === wed.name && (await f.sub()).includes(`about ${wed.min} min`) && await f.text('.page.on .plan') === 'Week 10 of 12', 'in March the tenth week is there by itself, with its own minutes');
+  await f.day('sun'); ok(await f.title() === 'Rest day' && (await f.sub()).startsWith('Monday: ' + real.weeks[10].days.mon.name), 'on Sunday the day to come is next week\'s Monday');
+  await f.c.close();
+
+  f = await phone({ at: '2027-03-23T09:00:00', plan: real }); p = f.p; await f.open();
+  ok(await p.isHidden('#start') && (await f.sub()).startsWith('The 12 weeks are done'), 'after the race the plan says it is done'); await f.shot('after');
+  await f.c.close();
+
+  f = await phone({ at: '2026-12-29T06:00:00', plan: real }); p = f.p; await f.open(); await f.shot('legs');
+  const names = await p.$$eval('.page.on .block', a => a.filter(x => !x.querySelector('.swap')).map(x => x.querySelector('.n').textContent));
+  ok(names.join() === 'Stretch', 'every exercise of the day has the icon, but the closing stretch (' + names + ')');
+  const hit = await p.locator('.page.on .swap').first().boundingBox(); ok(hit.width >= 44 && hit.height >= 44, 'and it is big enough for a thumb');
+  await f.tap('.page.on .block:nth-child(2) .swap'); await slid(); await f.shot('other-ways');
+  ok((await f.text('#alt')).startsWith('Box jumpsNo boxSquat jumps') && await p.isVisible('#k-alt'), 'the icon on Box jumps shows what to do with no box');
+  ok(await p.evaluate(() => { const s = document.querySelector('.slip'); return s.getBoundingClientRect().bottom <= document.querySelector('#keys').getBoundingClientRect().top + 1 && s.scrollHeight <= s.clientHeight + 1; }), 'all of it is in sight, above the key');
+  await p.tap('#k-alt button'); await slid(); ok(await p.isHidden('#alt') && await p.isVisible('#start'), 'Close puts it away');
+  await f.tap('.page.on .block:nth-child(7) .swap'); await slid(); ok(['Side plank', 'Dead bug'].join() === (await p.$$eval('#alt h2', a => a.map(x => x.textContent))).join(), 'a circuit shows each of its exercises once, left and right together');
+  await p.tap('.veil', { position: { x: 60, y: 30 } }); await slid(); ok(await p.isHidden('#alt'), 'a tap beside it puts it away');
+  await f.tap('.page.on .block:nth-child(2) .swap'); await slid(); { const y = (await p.locator('.slip').boundingBox()).y + 20, d = await f.c.newCDPSession(p), ev = (type, y) => d.send('Input.dispatchTouchEvent', { type, touchPoints: y ? [{ x: 100, y }] : [] }); await ev('touchStart', y); for (let i = 1; i < 9; i++) await ev('touchMove', y + i * 15); await ev('touchEnd'); } await slid();
+  ok(await p.isHidden('#alt'), 'so does pulling it down');
+  await f.start(); await p.tap('#base .swap'); await slid(); await f.shot('other-ways-session');
+  ok(await p.isVisible('#k-alt') && (await f.text('#alt')).startsWith('Warm-up'), 'the icon is there during the workout too');
+  await p.clock.runFor(301000); await p.waitForTimeout(700); ok(await p.isVisible('#k-alt') && (await f.saved('wk-run-v1')).i === 1, 'the clock goes on behind it, and its key stays');
+  await p.tap('#k-alt button'); await f.drawn(); ok(await f.name() === 'Box jumps' && await p.isVisible('#k-run'), 'and the workout is where the clock is');
+  await f.c.close();
+
+  // best sets: Thursday tests them, and the sets after them go by what was done
+  f = await phone({ at: '2026-12-31T06:00:00', plan: real }); p = f.p; await f.open();
+  ok(await f.text('.page.on .block:nth-child(2) .d') === 'All you can', 'the test asks for all you can');
+  await f.start(); await f.step('#skip'); await f.shot('best-set');
+  ok(await f.name() === 'Pull-ups, best set' && await p.inputValue('#f-r') === '', 'with no best set yet it starts from an empty number');
+  await p.fill('#f-r', '12'); await f.step('#main');
+  const after = (await f.saved('wk-run-v1')).steps.filter(x => x.name === 'Pull-ups' && x.kind === 'work').map(x => x.reps), share = real.weeks[0].days.thu.blocks.find(x => x.name === 'Pull-ups').share;
+  ok(after.length && after.every(r => r === Math.round(12 * share)), 'after a best set of 12, the pull-ups later that day are ' + after);
+  await p.tap('#end'); await p.tap('#end'); await f.drawn(); const log = await f.saved('wk-log-v1'); ok(log[0].blocks[1].sets[0].r === 12, 'the best set is in the log');
+  await f.c.close();
+  const next = real.weeks[1].days, k = Object.keys(next).find(k => (next[k].blocks || []).some(x => x.name === 'Pull-ups')), n = next[k].blocks.findIndex(x => x.name === 'Pull-ups'), x = next[k].blocks[n];
+  f = await phone({ at: '2027-01-04T06:00:00', plan: real, keep: { 'wk-log-v1': log } }); await f.open(); await f.day(k);
+  ok(await f.text(`.page.on .block:nth-child(${n + 1}) .d`) === `${x.sets} × ${Math.round(12 * x.share)}`, 'and next week\'s pull-ups go by it');
+  await f.c.close();
+});
+
+// ---- the plan: the stretch on a rest day, the info page, small phones ----
+parts.push(async ok => {
+  let f = await phone({ at: '2027-01-17T09:00:00', plan: real }), { p } = f; const slid = () => p.waitForTimeout(600);
+  const mine = { id: 1, date: '2027-01-16', day: 'sat', name: 'Long run', start: '7:00 AM', mins: 62, done: true, blocks: real.weeks[2].days.sat.blocks.map(b => ({ name: b.name, secs: 600, ...(b.miles ? { distance: 5 } : {}) })) };
+  await p.addInitScript(l => { if (!localStorage.getItem('wk-log-v1')) localStorage.setItem('wk-log-v1', JSON.stringify([l])); }, mine);
+  await f.open(); await f.shot('sunday');
+  ok(await f.title() === 'Rest day' && (await f.text('.page.on')).includes('Easy stretch') && (await f.text('.page.on')).includes('If you want it') && await p.textContent('#start') === 'Start the stretch', 'Sunday is a rest day with a stretch to follow, if wanted');
+  ok(await f.bars('sun') === 'dash', 'and it stays a dash in the week: nothing is owed');
+  await f.start(); ok(await f.name() === real.restDay.blocks[0].name && ['0:30', '0:29'].includes(await f.dig()), 'the stretch is led by the timer');
+  for (let i = 0; i < 40 && await p.isVisible('#run'); i++) await f.step(await f.kind() === 'rest' ? '#main' : '#main');
+  const l = await f.saved('wk-log-v1'); ok(l[0].name === 'Easy stretch' && l[0].day === 'sun' && l[0].done && l.length === 2, 'it goes in the log under its own name');
+  ok(await f.bars('sun') === 'done' && (await f.text('.page.on')).includes('Done,'), 'and the week shows it was done');
+
+  await f.tap('[data-act=info]'); await slid(); await f.shot('info');
+  ok(await f.text('#info .title') === 'Week 3 of 12' && await p.locator('.wk').count() === 12, 'the info page opens on this week, with a bar for each of the twelve');
+  ok(await p.$$eval('.wk i', a => a.slice(0, 4).map(i => i.className).join()) === 'miss,miss,done,next', 'the week whose long run is in the log is solid');
+  ok(await p.locator('#info input').first().inputValue() === '' && (await f.text('#wk')).includes('Fill in your numbers'), 'it asks for the numbers it needs, and knows none');
+  for (const [k, v] of [['lb', '160'], ['ft', '5'], ['in', '9'], ['age', '30']]) await p.fill(`[data-body=${k}]`, v);
+  ok(!await p.locator('.kcal').count(), 'no number is made up while one is missing');
+  await p.tap('[data-v=male]'); await slid(); await f.shot('food');
+  const P = createRequire(import.meta.url)('../plan.js'), eat = w => P.food({ sex: 'male', age: 30, inches: 69, lb: 160, day: 'sitting' }, real.weeks[w].days), kcal = () => f.text('.kcal b').then(t => +t.replace(',', ''));
+  ok(await kcal() === eat(2).day && (await f.text('#wk')).includes(eat(2).week.toLocaleString('en-US')), `then the calories for the week are there (${await kcal()} a day)`);
+  await p.tap('[data-v=feet]'); ok(await kcal() > eat(2).day, 'more for a day on the feet'); await p.tap('[data-v=sitting]');
+  await p.evaluate(() => { document.querySelector('#info').scrollTop = 0; }); await p.tap('.wk:nth-child(10)'); await slid();
+  ok(await f.text('#info .title') === 'Week 10 of 12' && await kcal() === eat(9).day && (await f.text('#wk')).includes('Long run, 10 miles'), 'a tap on week 10 shows its days, its ten miles and its food');
+  await p.tap('#later'); await p.tap('#later'); await slid(); ok(await f.text('#info .title') === 'Week 12 of 12' && await p.isDisabled('#later') && (await f.text('#wk')).includes('Half marathon'), 'Later ends at race week');
+  ok(await p.evaluate(t => t.every(x => document.querySelector('#info').textContent.includes(x)), real.info.flatMap(x => x.lines)), 'what is good to know is all there');
+  await p.tap('#k-info [data-act=week]'); await slid(); ok(await p.isHidden('#info') && await p.isVisible('#home'), 'Week goes back to the week');
+  await p.reload(); await f.there(); await f.tap('[data-act=info]'); await slid(); ok(await p.locator('[data-body=lb]').inputValue() === '160' && await kcal() === eat(2).day, 'the numbers are kept on the phone');
+  await p.tap('#k-info [data-act=week]'); await slid();
+  await p.evaluate(() => { navigator.clipboard.writeText = t => { window.sent = t; return Promise.resolve(); }; }); await f.tap('[data-act=log]'); await slid(); await p.tap('[data-act=copy]'); await p.waitForFunction(() => window.sent);
+  const sent = await p.evaluate(() => window.sent); ok(sent.includes('Easy stretch') && !/160|body|"lb":|calor/i.test(sent), 'and are never in the log that is sent');
+  await f.c.close();
+
+  for (const [w, h] of [[320, 568], [375, 667], [440, 956]]) { // every day of three weeks, the info page and each other way
+    const wide = [], check = async what => { const x = await p.evaluate(() => { const bad = [...document.querySelectorAll('.page.on *, #info *, #alt *, .face *')].find(e => !e.closest('[hidden]') && e.getClientRects().length && !e.matches('.swap, .swap *') && !e.closest('.ink, #ink') && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)); return bad ? bad.className + ' ' + bad.textContent.slice(0, 40) : document.documentElement.scrollWidth > innerWidth ? 'page' : ''; }); if (x) wide.push(what + ': ' + x); };
+    for (const at of ['2026-12-31T06:00:00', '2027-02-03T06:00:00', '2027-03-18T06:00:00']) {
+      f = await phone({ at, plan: real, w, h, still: true }); p = f.p; await f.open();
+      for (const k of ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']) { await f.day(k); await p.waitForTimeout(60); await check(k); }
+      await f.tap('[data-act=info]'); await p.waitForTimeout(360); await check('info'); await p.tap('#k-info [data-act=week]'); await p.waitForTimeout(360);
+      await f.day('thu'); await f.start(); await f.step('#skip'); await check('session'); if (w === 320 && at < '2027') await f.shot('small');
+      await f.c.close();
+    }
+    ok(!wide.length, `${w} wide: every day, the info page and a workout fit` + (wide.length ? ' (' + wide.join('; ') + ')' : ''));
+  }
 });
 
 const found = await Promise.all(parts.filter((_, i) => !process.env.PART || +process.env.PART === i + 1).map(async part => { const a = []; try { await part((c, m) => a.push([c, m])); } catch (e) { a.push([false, 'stopped: ' + e.message.split('\n')[0] + ' ' + (e.stack.match(/run\.mjs:\d+/) || '')]); } return a; }));

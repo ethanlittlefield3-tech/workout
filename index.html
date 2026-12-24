@@ -25,6 +25,7 @@
     <div id="pager"></div>
   </main>
   <main id="log" hidden></main>
+  <main id="info" hidden></main>
   <main id="run" hidden>
     <div class="band"><div class="wide head">
       <div id="stack" class="stk" aria-hidden="true"></div>
@@ -35,9 +36,12 @@
   </main>
   <div id="ink" aria-hidden="true"><div id="neg" class="face neg"></div></div>
   <p id="say" role="status"></p>
+  <div id="alt" hidden></div>
   <div id="keys">
-    <div class="ks on" id="k-home"><button class="main" id="start" data-act="start" hidden>Start</button><button class="side" data-act="log">Log</button></div>
+    <div class="ks on" id="k-home"><button class="main" id="start" data-act="start" hidden>Start</button><button class="side" data-act="info">Info</button><button class="side" data-act="log">Log</button></div>
     <div class="ks" id="k-log"><button data-act="copy" id="copy">Copy log</button><button data-act="save" id="save">Send log</button><button class="side" data-act="week">Week</button></div>
+    <div class="ks" id="k-info"><button data-act="earlier" id="earlier">Earlier</button><button data-act="later" id="later">Later</button><button class="side" data-act="week">Week</button></div>
+    <div class="ks" id="k-alt"><button class="main" data-act="shut">Close</button></div>
     <div class="ks" id="k-run">
       <div class="four"><button data-act="prev" id="prev">Back</button><button data-act="pause" id="pause">Pause</button><button data-act="plus" id="plus">+15 sec</button><button data-act="skip" id="skip">Skip</button></div>
       <button class="main" id="main" data-act="done">Done</button>
@@ -45,6 +49,7 @@
   </div>
   <div id="top" aria-hidden="true"></div>
 </div>
+<script src="plan.js"></script>
 <script src="workout.js"></script>
 <script type="module">import { noZoom } from './nozoom.js'; noZoom();</script>
 </body>

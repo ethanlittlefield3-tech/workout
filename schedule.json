@@ -1,41 +1,5292 @@
 {
-  "version": 1,
-  "name": "Sample schedule",
-  "unit": "lb",
-  "days": {
-    "mon": { "name": "Push day", "blocks": [
-      { "type": "timed", "name": "Warm-up", "seconds": 300 },
-      { "type": "sets", "name": "Bench press", "sets": 4, "reps": 8, "rest": 90, "log": ["weight", "reps"] },
-      { "type": "sets", "name": "Overhead press", "sets": 3, "reps": 10, "rest": 60, "log": ["weight", "reps"] },
-      { "type": "circuit", "name": "Circuit", "rounds": 3, "rest": 60, "items": [
-        { "name": "Push-ups", "seconds": 45 },
-        { "name": "Plank", "seconds": 45 }
-      ] },
-      { "type": "timed", "name": "Stretch", "seconds": 300 }
-    ] },
-    "tue": { "name": "Easy run", "blocks": [
-      { "type": "timed", "name": "Warm-up walk", "seconds": 180 },
-      { "type": "stopwatch", "name": "Easy run", "log": ["distance"] },
-      { "type": "timed", "name": "Stretch", "seconds": 300 }
-    ] },
-    "wed": { "name": "Rest", "rest": true },
-    "thu": { "name": "Pull day", "blocks": [
-      { "type": "timed", "name": "Warm-up", "seconds": 300 },
-      { "type": "sets", "name": "Pull-ups", "sets": 4, "reps": 6, "rest": 90, "log": ["reps"] },
-      { "type": "sets", "name": "Barbell row", "sets": 3, "reps": 10, "rest": 60, "log": ["weight", "reps"] },
-      { "type": "intervals", "name": "Dead hang", "rounds": 3, "work": 30, "rest": 30 },
-      { "type": "timed", "name": "Stretch", "seconds": 300 }
-    ] },
-    "fri": { "name": "Legs", "blocks": [
-      { "type": "timed", "name": "Warm-up", "seconds": 300 },
-      { "type": "sets", "name": "Squat", "sets": 4, "reps": 8, "rest": 120, "log": ["weight", "reps"] },
-      { "type": "sets", "name": "Lunge", "sets": 3, "reps": 12, "rest": 60, "log": ["weight", "reps"] },
-      { "type": "timed", "name": "Wall sit", "seconds": 60 },
-      { "type": "timed", "name": "Stretch", "seconds": 300 }
-    ] },
-    "sat": { "name": "Long walk", "blocks": [
-      { "type": "stopwatch", "name": "Walk", "log": ["distance"] }
-    ] },
-    "sun": { "name": "Rest", "rest": true }
+ "version": 2,
+ "name": "Half marathon and lean muscle",
+ "unit": "lb",
+ "distanceUnit": "mi",
+ "start": "2026-12-28",
+ "weeks": [
+  {
+   "note": "Find your weights this week. Stop each lift with 3 good reps left. Strength day tests your best set of pull-ups and push-ups.",
+   "days": {
+    "mon": {
+     "name": "Rest",
+     "rest": true
+    },
+    "tue": {
+     "name": "Legs and jumps",
+     "min": 37,
+     "met": 2.04,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Box jumps",
+       "sets": 2,
+       "reps": 5,
+       "rest": 60,
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Back squat",
+       "sets": 2,
+       "reps": 8,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Romanian deadlift",
+       "sets": 2,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Leg press",
+       "sets": 2,
+       "reps": 12,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Calf raises",
+       "sets": 2,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side plank, left",
+         "seconds": 30
+        },
+        {
+         "name": "Side plank, right",
+         "seconds": 30
+        },
+        {
+         "name": "Dead bug",
+         "seconds": 40
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "wed": {
+     "name": "Easy run",
+     "min": 37,
+     "met": 2.86,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 8,
+       "work": 120,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "thu": {
+     "name": "Strength",
+     "min": 45,
+     "met": 2.01,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups, best set",
+       "sets": 1,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 120,
+       "max": true
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups, best set",
+       "sets": 1,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 120,
+       "max": true
+      },
+      {
+       "type": "sets",
+       "name": "Trap bar deadlift",
+       "sets": 2,
+       "reps": 5,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Bench press",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 2,
+       "reps": 5,
+       "rest": 90,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell shoulder press",
+       "sets": 2,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 2,
+       "reps": 15,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Cable face pull",
+       "sets": 2,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "fri": {
+     "name": "Rest",
+     "rest": true
+    },
+    "sat": {
+     "name": "Upper body and core",
+     "min": 39,
+     "met": 1.58,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 4,
+       "reps": 4,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell bench press",
+       "sets": 2,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Barbell row",
+       "sets": 2,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 3,
+       "reps": 12,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "circuit",
+       "name": "Arms and shoulders",
+       "rounds": 2,
+       "rest": 45,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Cable curl",
+         "reps": 12
+        },
+        {
+         "name": "Cable pushdown",
+         "reps": 12
+        },
+        {
+         "name": "Lateral raise",
+         "reps": 15
+        }
+       ]
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Hanging knee raise",
+         "reps": 10
+        },
+        {
+         "name": "Plank",
+         "seconds": 45
+        },
+        {
+         "name": "Cable chop, each side",
+         "reps": 10
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "sun": {
+     "name": "Long run",
+     "short": "Long",
+     "min": 46,
+     "met": 4.42,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "stopwatch",
+       "name": "Long run",
+       "miles": 3,
+       "log": [
+        "distance"
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    }
+   }
+  },
+  {
+   "note": "The full weights start. Lift with 2 good reps left in most sets. The long run is on Friday this week.",
+   "days": {
+    "mon": {
+     "name": "Legs and jumps",
+     "min": 47,
+     "met": 2.65,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Box jumps",
+       "sets": 3,
+       "reps": 5,
+       "rest": 60,
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Back squat",
+       "sets": 3,
+       "reps": 8,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Romanian deadlift",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Leg press",
+       "sets": 3,
+       "reps": 12,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Calf raises",
+       "sets": 3,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side plank, left",
+         "seconds": 30
+        },
+        {
+         "name": "Side plank, right",
+         "seconds": 30
+        },
+        {
+         "name": "Dead bug",
+         "seconds": 40
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "tue": {
+     "name": "Upper body and core",
+     "min": 50,
+     "met": 2.09,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 5,
+       "reps": 4,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell bench press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Barbell row",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 4,
+       "reps": 12,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "circuit",
+       "name": "Arms and shoulders",
+       "rounds": 3,
+       "rest": 45,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Cable curl",
+         "reps": 12
+        },
+        {
+         "name": "Cable pushdown",
+         "reps": 12
+        },
+        {
+         "name": "Lateral raise",
+         "reps": 15
+        }
+       ]
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 3,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Hanging knee raise",
+         "reps": 10
+        },
+        {
+         "name": "Plank",
+         "seconds": 45
+        },
+        {
+         "name": "Cable chop, each side",
+         "reps": 10
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "wed": {
+     "name": "Easy run",
+     "min": 40,
+     "met": 3.15,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 9,
+       "work": 120,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "thu": {
+     "name": "Strength",
+     "min": 53,
+     "met": 2.4,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Trap bar deadlift",
+       "sets": 3,
+       "reps": 5,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Bench press",
+       "sets": 4,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 4,
+       "reps": 5,
+       "rest": 90,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell shoulder press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 3,
+       "reps": 15,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Cable face pull",
+       "sets": 3,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "fri": {
+     "name": "Long run",
+     "short": "Long",
+     "min": 58,
+     "met": 5.78,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "stopwatch",
+       "name": "Long run",
+       "miles": 4,
+       "log": [
+        "distance"
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "sat": {
+     "name": "Rest",
+     "rest": true
+    },
+    "sun": {
+     "name": "Rest",
+     "rest": true
+    }
+   }
+  },
+  {
+   "note": "Runs move to 3 minutes running, 1 walking.",
+   "days": {
+    "mon": {
+     "name": "Legs and jumps",
+     "min": 47,
+     "met": 2.65,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Box jumps",
+       "sets": 3,
+       "reps": 5,
+       "rest": 60,
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Back squat",
+       "sets": 3,
+       "reps": 8,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Romanian deadlift",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Leg press",
+       "sets": 3,
+       "reps": 12,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Calf raises",
+       "sets": 3,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side plank, left",
+         "seconds": 30
+        },
+        {
+         "name": "Side plank, right",
+         "seconds": 30
+        },
+        {
+         "name": "Dead bug",
+         "seconds": 40
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "tue": {
+     "name": "Easy run",
+     "min": 41,
+     "met": 3.43,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 7,
+       "work": 180,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "wed": {
+     "name": "Strength",
+     "min": 53,
+     "met": 2.4,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Trap bar deadlift",
+       "sets": 3,
+       "reps": 5,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Bench press",
+       "sets": 4,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 4,
+       "reps": 5,
+       "rest": 90,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell shoulder press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 3,
+       "reps": 15,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Cable face pull",
+       "sets": 3,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "thu": {
+     "name": "Agility and run",
+     "min": 39,
+     "met": 3.41,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "circuit",
+       "name": "Agility",
+       "rounds": 3,
+       "rest": 60,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side shuffles",
+         "seconds": 20
+        },
+        {
+         "name": "Line hops",
+         "seconds": 20
+        },
+        {
+         "name": "High knees",
+         "seconds": 20
+        },
+        {
+         "name": "Skater jumps",
+         "seconds": 20
+        },
+        {
+         "name": "Box step-overs",
+         "seconds": 20
+        }
+       ]
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 5,
+       "work": 180,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "fri": {
+     "name": "Upper body and core",
+     "min": 50,
+     "met": 2.09,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 5,
+       "reps": 4,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell bench press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Barbell row",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 4,
+       "reps": 12,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "circuit",
+       "name": "Arms and shoulders",
+       "rounds": 3,
+       "rest": 45,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Cable curl",
+         "reps": 12
+        },
+        {
+         "name": "Cable pushdown",
+         "reps": 12
+        },
+        {
+         "name": "Lateral raise",
+         "reps": 15
+        }
+       ]
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 3,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Hanging knee raise",
+         "reps": 10
+        },
+        {
+         "name": "Plank",
+         "seconds": 45
+        },
+        {
+         "name": "Cable chop, each side",
+         "reps": 10
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "sat": {
+     "name": "Long run",
+     "short": "Long",
+     "min": 70,
+     "met": 7.14,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "stopwatch",
+       "name": "Long run",
+       "miles": 5,
+       "log": [
+        "distance"
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "sun": {
+     "name": "Rest",
+     "rest": true
+    }
+   }
+  },
+  {
+   "note": "An easy week on purpose: one set fewer everywhere and a shorter long run.",
+   "days": {
+    "mon": {
+     "name": "Legs and jumps",
+     "min": 37,
+     "met": 2.04,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Box jumps",
+       "sets": 2,
+       "reps": 5,
+       "rest": 60,
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Back squat",
+       "sets": 2,
+       "reps": 8,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Romanian deadlift",
+       "sets": 2,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Leg press",
+       "sets": 2,
+       "reps": 12,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Calf raises",
+       "sets": 2,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side plank, left",
+         "seconds": 30
+        },
+        {
+         "name": "Side plank, right",
+         "seconds": 30
+        },
+        {
+         "name": "Dead bug",
+         "seconds": 40
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "tue": {
+     "name": "Easy run",
+     "min": 37,
+     "met": 3.01,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 6,
+       "work": 180,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "wed": {
+     "name": "Strength",
+     "min": 41,
+     "met": 1.85,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Trap bar deadlift",
+       "sets": 2,
+       "reps": 5,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Bench press",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 3,
+       "reps": 5,
+       "rest": 90,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell shoulder press",
+       "sets": 2,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 2,
+       "reps": 15,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Cable face pull",
+       "sets": 2,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "thu": {
+     "name": "Agility and run",
+     "min": 33,
+     "met": 2.7,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "circuit",
+       "name": "Agility",
+       "rounds": 2,
+       "rest": 60,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side shuffles",
+         "seconds": 20
+        },
+        {
+         "name": "Line hops",
+         "seconds": 20
+        },
+        {
+         "name": "High knees",
+         "seconds": 20
+        },
+        {
+         "name": "Skater jumps",
+         "seconds": 20
+        },
+        {
+         "name": "Box step-overs",
+         "seconds": 20
+        }
+       ]
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 4,
+       "work": 180,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "fri": {
+     "name": "Upper body and core",
+     "min": 39,
+     "met": 1.58,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 4,
+       "reps": 4,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell bench press",
+       "sets": 2,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Barbell row",
+       "sets": 2,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 3,
+       "reps": 12,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "circuit",
+       "name": "Arms and shoulders",
+       "rounds": 2,
+       "rest": 45,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Cable curl",
+         "reps": 12
+        },
+        {
+         "name": "Cable pushdown",
+         "reps": 12
+        },
+        {
+         "name": "Lateral raise",
+         "reps": 15
+        }
+       ]
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Hanging knee raise",
+         "reps": 10
+        },
+        {
+         "name": "Plank",
+         "seconds": 45
+        },
+        {
+         "name": "Cable chop, each side",
+         "reps": 10
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "sat": {
+     "name": "Long run",
+     "short": "Long",
+     "min": 58,
+     "met": 5.78,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "stopwatch",
+       "name": "Long run",
+       "miles": 4,
+       "log": [
+        "distance"
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "sun": {
+     "name": "Rest",
+     "rest": true
+    }
+   }
+  },
+  {
+   "note": "Squats go heavier for fewer reps. Wednesday tests pull-ups and push-ups again. Thursday adds quick minutes.",
+   "days": {
+    "mon": {
+     "name": "Legs and jumps",
+     "min": 49,
+     "met": 2.83,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Box jumps",
+       "sets": 3,
+       "reps": 5,
+       "rest": 60,
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Back squat",
+       "sets": 4,
+       "reps": 6,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Romanian deadlift",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Leg press",
+       "sets": 3,
+       "reps": 12,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Calf raises",
+       "sets": 3,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side plank, left",
+         "seconds": 30
+        },
+        {
+         "name": "Side plank, right",
+         "seconds": 30
+        },
+        {
+         "name": "Dead bug",
+         "seconds": 40
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "tue": {
+     "name": "Easy run",
+     "min": 43,
+     "met": 3.76,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 6,
+       "work": 240,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "wed": {
+     "name": "Strength",
+     "min": 55,
+     "met": 2.48,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups, best set",
+       "sets": 1,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 120,
+       "max": true
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups, best set",
+       "sets": 1,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 120,
+       "max": true
+      },
+      {
+       "type": "sets",
+       "name": "Trap bar deadlift",
+       "sets": 3,
+       "reps": 5,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Bench press",
+       "sets": 4,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 3,
+       "reps": 5,
+       "rest": 90,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell shoulder press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 2,
+       "reps": 15,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Cable face pull",
+       "sets": 3,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "thu": {
+     "name": "Agility and run",
+     "min": 43,
+     "met": 4.04,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "circuit",
+       "name": "Agility",
+       "rounds": 3,
+       "rest": 60,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side shuffles",
+         "seconds": 20
+        },
+        {
+         "name": "Line hops",
+         "seconds": 20
+        },
+        {
+         "name": "High knees",
+         "seconds": 20
+        },
+        {
+         "name": "Skater jumps",
+         "seconds": 20
+        },
+        {
+         "name": "Box step-overs",
+         "seconds": 20
+        }
+       ]
+      },
+      {
+       "type": "intervals",
+       "name": "Quick 1, easy 2",
+       "rounds": 8,
+       "work": 60,
+       "rest": 120,
+       "between": "Easy"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "fri": {
+     "name": "Upper body and core",
+     "min": 50,
+     "met": 2.09,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 5,
+       "reps": 4,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell bench press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Barbell row",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 4,
+       "reps": 12,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "circuit",
+       "name": "Arms and shoulders",
+       "rounds": 3,
+       "rest": 45,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Cable curl",
+         "reps": 12
+        },
+        {
+         "name": "Cable pushdown",
+         "reps": 12
+        },
+        {
+         "name": "Lateral raise",
+         "reps": 15
+        }
+       ]
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 3,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Hanging knee raise",
+         "reps": 10
+        },
+        {
+         "name": "Plank",
+         "seconds": 45
+        },
+        {
+         "name": "Cable chop, each side",
+         "reps": 10
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "sat": {
+     "name": "Long run",
+     "short": "Long",
+     "min": 82,
+     "met": 8.5,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "stopwatch",
+       "name": "Long run",
+       "miles": 6,
+       "log": [
+        "distance"
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "sun": {
+     "name": "Rest",
+     "rest": true
+    }
+   }
+  },
+  {
+   "note": "Long run up to 7 miles. Keep the walk breaks.",
+   "days": {
+    "mon": {
+     "name": "Legs and jumps",
+     "min": 49,
+     "met": 2.83,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Box jumps",
+       "sets": 3,
+       "reps": 5,
+       "rest": 60,
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Back squat",
+       "sets": 4,
+       "reps": 6,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Romanian deadlift",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Leg press",
+       "sets": 3,
+       "reps": 12,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Calf raises",
+       "sets": 3,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side plank, left",
+         "seconds": 30
+        },
+        {
+         "name": "Side plank, right",
+         "seconds": 30
+        },
+        {
+         "name": "Dead bug",
+         "seconds": 40
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "tue": {
+     "name": "Easy run",
+     "min": 48,
+     "met": 4.31,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 7,
+       "work": 240,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "wed": {
+     "name": "Strength",
+     "min": 53,
+     "met": 2.4,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Trap bar deadlift",
+       "sets": 3,
+       "reps": 5,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Bench press",
+       "sets": 4,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 4,
+       "reps": 5,
+       "rest": 90,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell shoulder press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 3,
+       "reps": 15,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Cable face pull",
+       "sets": 3,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "thu": {
+     "name": "Agility and run",
+     "min": 46,
+     "met": 4.38,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "circuit",
+       "name": "Agility",
+       "rounds": 3,
+       "rest": 60,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side shuffles",
+         "seconds": 20
+        },
+        {
+         "name": "Line hops",
+         "seconds": 20
+        },
+        {
+         "name": "High knees",
+         "seconds": 20
+        },
+        {
+         "name": "Skater jumps",
+         "seconds": 20
+        },
+        {
+         "name": "Box step-overs",
+         "seconds": 20
+        }
+       ]
+      },
+      {
+       "type": "intervals",
+       "name": "Quick 1, easy 2",
+       "rounds": 9,
+       "work": 60,
+       "rest": 120,
+       "between": "Easy"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "fri": {
+     "name": "Upper body and core",
+     "min": 50,
+     "met": 2.09,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 5,
+       "reps": 4,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell bench press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Barbell row",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 4,
+       "reps": 12,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "circuit",
+       "name": "Arms and shoulders",
+       "rounds": 3,
+       "rest": 45,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Cable curl",
+         "reps": 12
+        },
+        {
+         "name": "Cable pushdown",
+         "reps": 12
+        },
+        {
+         "name": "Lateral raise",
+         "reps": 15
+        }
+       ]
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 3,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Hanging knee raise",
+         "reps": 10
+        },
+        {
+         "name": "Plank",
+         "seconds": 45
+        },
+        {
+         "name": "Cable chop, each side",
+         "reps": 10
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "sat": {
+     "name": "Long run",
+     "short": "Long",
+     "min": 94,
+     "met": 9.86,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "stopwatch",
+       "name": "Long run",
+       "miles": 7,
+       "log": [
+        "distance"
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "sun": {
+     "name": "Rest",
+     "rest": true
+    }
+   }
+  },
+  {
+   "note": "The first long run where you eat and drink on the way.",
+   "days": {
+    "mon": {
+     "name": "Legs and jumps",
+     "min": 49,
+     "met": 2.83,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Box jumps",
+       "sets": 3,
+       "reps": 5,
+       "rest": 60,
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Back squat",
+       "sets": 4,
+       "reps": 6,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Romanian deadlift",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Leg press",
+       "sets": 3,
+       "reps": 12,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Calf raises",
+       "sets": 3,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side plank, left",
+         "seconds": 30
+        },
+        {
+         "name": "Side plank, right",
+         "seconds": 30
+        },
+        {
+         "name": "Dead bug",
+         "seconds": 40
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "tue": {
+     "name": "Easy run",
+     "min": 49,
+     "met": 4.51,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 6,
+       "work": 300,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "wed": {
+     "name": "Strength",
+     "min": 53,
+     "met": 2.4,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Trap bar deadlift",
+       "sets": 3,
+       "reps": 5,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Bench press",
+       "sets": 4,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 4,
+       "reps": 5,
+       "rest": 90,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell shoulder press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 3,
+       "reps": 15,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Cable face pull",
+       "sets": 3,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "thu": {
+     "name": "Agility and run",
+     "min": 49,
+     "met": 4.72,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "circuit",
+       "name": "Agility",
+       "rounds": 3,
+       "rest": 60,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side shuffles",
+         "seconds": 20
+        },
+        {
+         "name": "Line hops",
+         "seconds": 20
+        },
+        {
+         "name": "High knees",
+         "seconds": 20
+        },
+        {
+         "name": "Skater jumps",
+         "seconds": 20
+        },
+        {
+         "name": "Box step-overs",
+         "seconds": 20
+        }
+       ]
+      },
+      {
+       "type": "intervals",
+       "name": "Quick 1, easy 2",
+       "rounds": 10,
+       "work": 60,
+       "rest": 120,
+       "between": "Easy"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "fri": {
+     "name": "Upper body and core",
+     "min": 50,
+     "met": 2.09,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 5,
+       "reps": 4,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell bench press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Barbell row",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 4,
+       "reps": 12,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "circuit",
+       "name": "Arms and shoulders",
+       "rounds": 3,
+       "rest": 45,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Cable curl",
+         "reps": 12
+        },
+        {
+         "name": "Cable pushdown",
+         "reps": 12
+        },
+        {
+         "name": "Lateral raise",
+         "reps": 15
+        }
+       ]
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 3,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Hanging knee raise",
+         "reps": 10
+        },
+        {
+         "name": "Plank",
+         "seconds": 45
+        },
+        {
+         "name": "Cable chop, each side",
+         "reps": 10
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "sat": {
+     "name": "Long run",
+     "short": "Long",
+     "min": 106,
+     "met": 11.22,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "stopwatch",
+       "name": "Long run",
+       "miles": 8,
+       "log": [
+        "distance"
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "sun": {
+     "name": "Rest",
+     "rest": true
+    }
+   }
+  },
+  {
+   "note": "Up to 9 miles. Leg weights hold steady while the long run climbs.",
+   "days": {
+    "mon": {
+     "name": "Legs and jumps",
+     "min": 40,
+     "met": 2.22,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Box jumps",
+       "sets": 2,
+       "reps": 5,
+       "rest": 60,
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Back squat",
+       "sets": 3,
+       "reps": 6,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Romanian deadlift",
+       "sets": 2,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Leg press",
+       "sets": 2,
+       "reps": 12,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Calf raises",
+       "sets": 2,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side plank, left",
+         "seconds": 30
+        },
+        {
+         "name": "Side plank, right",
+         "seconds": 30
+        },
+        {
+         "name": "Dead bug",
+         "seconds": 40
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "tue": {
+     "name": "Easy run",
+     "min": 55,
+     "met": 5.18,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 7,
+       "work": 300,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "wed": {
+     "name": "Strength",
+     "min": 50,
+     "met": 2.23,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Trap bar deadlift",
+       "sets": 2,
+       "reps": 5,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Bench press",
+       "sets": 4,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 4,
+       "reps": 5,
+       "rest": 90,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell shoulder press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 3,
+       "reps": 15,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Cable face pull",
+       "sets": 3,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "thu": {
+     "name": "Agility and run",
+     "min": 49,
+     "met": 4.79,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "circuit",
+       "name": "Agility",
+       "rounds": 3,
+       "rest": 60,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side shuffles",
+         "seconds": 20
+        },
+        {
+         "name": "Line hops",
+         "seconds": 20
+        },
+        {
+         "name": "High knees",
+         "seconds": 20
+        },
+        {
+         "name": "Skater jumps",
+         "seconds": 20
+        },
+        {
+         "name": "Box step-overs",
+         "seconds": 20
+        }
+       ]
+      },
+      {
+       "type": "intervals",
+       "name": "Race effort",
+       "rounds": 3,
+       "work": 480,
+       "rest": 120,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "fri": {
+     "name": "Upper body and core",
+     "min": 50,
+     "met": 2.09,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 5,
+       "reps": 4,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell bench press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Barbell row",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 4,
+       "reps": 12,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "circuit",
+       "name": "Arms and shoulders",
+       "rounds": 3,
+       "rest": 45,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Cable curl",
+         "reps": 12
+        },
+        {
+         "name": "Cable pushdown",
+         "reps": 12
+        },
+        {
+         "name": "Lateral raise",
+         "reps": 15
+        }
+       ]
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 3,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Hanging knee raise",
+         "reps": 10
+        },
+        {
+         "name": "Plank",
+         "seconds": 45
+        },
+        {
+         "name": "Cable chop, each side",
+         "reps": 10
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "sat": {
+     "name": "Long run",
+     "short": "Long",
+     "min": 118,
+     "met": 12.58,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "stopwatch",
+       "name": "Long run",
+       "miles": 9,
+       "log": [
+        "distance"
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "sun": {
+     "name": "Rest",
+     "rest": true
+    }
+   }
+  },
+  {
+   "note": "An easy week on purpose, with no long run. Last test of pull-ups and push-ups on Wednesday.",
+   "days": {
+    "mon": {
+     "name": "Legs and jumps",
+     "min": 40,
+     "met": 2.22,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Box jumps",
+       "sets": 2,
+       "reps": 5,
+       "rest": 60,
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Back squat",
+       "sets": 3,
+       "reps": 6,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Romanian deadlift",
+       "sets": 2,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Leg press",
+       "sets": 2,
+       "reps": 12,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Calf raises",
+       "sets": 2,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side plank, left",
+         "seconds": 30
+        },
+        {
+         "name": "Side plank, right",
+         "seconds": 30
+        },
+        {
+         "name": "Dead bug",
+         "seconds": 40
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "tue": {
+     "name": "Easy run",
+     "min": 43,
+     "met": 3.84,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 5,
+       "work": 300,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "wed": {
+     "name": "Strength",
+     "min": 45,
+     "met": 2.01,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups, best set",
+       "sets": 1,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 120,
+       "max": true
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups, best set",
+       "sets": 1,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 120,
+       "max": true
+      },
+      {
+       "type": "sets",
+       "name": "Trap bar deadlift",
+       "sets": 2,
+       "reps": 5,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Bench press",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 2,
+       "reps": 5,
+       "rest": 90,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell shoulder press",
+       "sets": 2,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 2,
+       "reps": 15,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Cable face pull",
+       "sets": 2,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "thu": {
+     "name": "Agility and run",
+     "min": 35,
+     "met": 3.03,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "circuit",
+       "name": "Agility",
+       "rounds": 2,
+       "rest": 60,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side shuffles",
+         "seconds": 20
+        },
+        {
+         "name": "Line hops",
+         "seconds": 20
+        },
+        {
+         "name": "High knees",
+         "seconds": 20
+        },
+        {
+         "name": "Skater jumps",
+         "seconds": 20
+        },
+        {
+         "name": "Box step-overs",
+         "seconds": 20
+        }
+       ]
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 3,
+       "work": 300,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "fri": {
+     "name": "Upper body and core",
+     "min": 39,
+     "met": 1.58,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 4,
+       "reps": 4,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell bench press",
+       "sets": 2,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Barbell row",
+       "sets": 2,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 3,
+       "reps": 12,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "circuit",
+       "name": "Arms and shoulders",
+       "rounds": 2,
+       "rest": 45,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Cable curl",
+         "reps": 12
+        },
+        {
+         "name": "Cable pushdown",
+         "reps": 12
+        },
+        {
+         "name": "Lateral raise",
+         "reps": 15
+        }
+       ]
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Hanging knee raise",
+         "reps": 10
+        },
+        {
+         "name": "Plank",
+         "seconds": 45
+        },
+        {
+         "name": "Cable chop, each side",
+         "reps": 10
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "sat": {
+     "name": "Rest",
+     "rest": true
+    },
+    "sun": {
+     "name": "Rest",
+     "rest": true
+    }
+   }
+  },
+  {
+   "note": "The longest run before the race: 10 miles.",
+   "days": {
+    "mon": {
+     "name": "Legs and jumps",
+     "min": 40,
+     "met": 2.22,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Box jumps",
+       "sets": 2,
+       "reps": 5,
+       "rest": 60,
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Back squat",
+       "sets": 3,
+       "reps": 6,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Romanian deadlift",
+       "sets": 2,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Leg press",
+       "sets": 2,
+       "reps": 12,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Calf raises",
+       "sets": 2,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side plank, left",
+         "seconds": 30
+        },
+        {
+         "name": "Side plank, right",
+         "seconds": 30
+        },
+        {
+         "name": "Dead bug",
+         "seconds": 40
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "tue": {
+     "name": "Easy run",
+     "min": 55,
+     "met": 5.18,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 7,
+       "work": 300,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "wed": {
+     "name": "Strength",
+     "min": 50,
+     "met": 2.23,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Trap bar deadlift",
+       "sets": 2,
+       "reps": 5,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Bench press",
+       "sets": 4,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 4,
+       "reps": 5,
+       "rest": 90,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell shoulder press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 3,
+       "reps": 15,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Cable face pull",
+       "sets": 3,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "thu": {
+     "name": "Agility and run",
+     "min": 55,
+     "met": 5.59,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "circuit",
+       "name": "Agility",
+       "rounds": 3,
+       "rest": 60,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side shuffles",
+         "seconds": 20
+        },
+        {
+         "name": "Line hops",
+         "seconds": 20
+        },
+        {
+         "name": "High knees",
+         "seconds": 20
+        },
+        {
+         "name": "Skater jumps",
+         "seconds": 20
+        },
+        {
+         "name": "Box step-overs",
+         "seconds": 20
+        }
+       ]
+      },
+      {
+       "type": "intervals",
+       "name": "Race effort",
+       "rounds": 3,
+       "work": 600,
+       "rest": 120,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "fri": {
+     "name": "Upper body and core",
+     "min": 50,
+     "met": 2.09,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 5,
+       "reps": 4,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell bench press",
+       "sets": 3,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Barbell row",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 4,
+       "reps": 12,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "circuit",
+       "name": "Arms and shoulders",
+       "rounds": 3,
+       "rest": 45,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Cable curl",
+         "reps": 12
+        },
+        {
+         "name": "Cable pushdown",
+         "reps": 12
+        },
+        {
+         "name": "Lateral raise",
+         "reps": 15
+        }
+       ]
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 3,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Hanging knee raise",
+         "reps": 10
+        },
+        {
+         "name": "Plank",
+         "seconds": 45
+        },
+        {
+         "name": "Cable chop, each side",
+         "reps": 10
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "sat": {
+     "name": "Long run",
+     "short": "Long",
+     "min": 130,
+     "met": 13.94,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "stopwatch",
+       "name": "Long run",
+       "miles": 10,
+       "log": [
+        "distance"
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "sun": {
+     "name": "Rest",
+     "rest": true
+    }
+   }
+  },
+  {
+   "note": "The taper starts. Less running and one set fewer, same weights.",
+   "days": {
+    "mon": {
+     "name": "Legs and jumps",
+     "min": 40,
+     "met": 2.22,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Box jumps",
+       "sets": 2,
+       "reps": 5,
+       "rest": 60,
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Back squat",
+       "sets": 3,
+       "reps": 6,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Romanian deadlift",
+       "sets": 2,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Leg press",
+       "sets": 2,
+       "reps": 12,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Calf raises",
+       "sets": 2,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side plank, left",
+         "seconds": 30
+        },
+        {
+         "name": "Side plank, right",
+         "seconds": 30
+        },
+        {
+         "name": "Dead bug",
+         "seconds": 40
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "tue": {
+     "name": "Easy run",
+     "min": 43,
+     "met": 3.84,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 5,
+       "work": 300,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "wed": {
+     "name": "Strength",
+     "min": 41,
+     "met": 1.85,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Trap bar deadlift",
+       "sets": 2,
+       "reps": 5,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Bench press",
+       "sets": 3,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 3,
+       "reps": 5,
+       "rest": 90,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell shoulder press",
+       "sets": 2,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 2,
+       "reps": 15,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.65,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Cable face pull",
+       "sets": 2,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "thu": {
+     "name": "Agility and run",
+     "min": 41,
+     "met": 3.87,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "circuit",
+       "name": "Agility",
+       "rounds": 2,
+       "rest": 60,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side shuffles",
+         "seconds": 20
+        },
+        {
+         "name": "Line hops",
+         "seconds": 20
+        },
+        {
+         "name": "High knees",
+         "seconds": 20
+        },
+        {
+         "name": "Skater jumps",
+         "seconds": 20
+        },
+        {
+         "name": "Box step-overs",
+         "seconds": 20
+        }
+       ]
+      },
+      {
+       "type": "intervals",
+       "name": "Race effort",
+       "rounds": 2,
+       "work": 600,
+       "rest": 120,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "fri": {
+     "name": "Upper body and core",
+     "min": 39,
+     "met": 1.58,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 4,
+       "reps": 4,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell bench press",
+       "sets": 2,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Barbell row",
+       "sets": 2,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 3,
+       "reps": 12,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "circuit",
+       "name": "Arms and shoulders",
+       "rounds": 2,
+       "rest": 45,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Cable curl",
+         "reps": 12
+        },
+        {
+         "name": "Cable pushdown",
+         "reps": 12
+        },
+        {
+         "name": "Lateral raise",
+         "reps": 15
+        }
+       ]
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Hanging knee raise",
+         "reps": 10
+        },
+        {
+         "name": "Plank",
+         "seconds": 45
+        },
+        {
+         "name": "Cable chop, each side",
+         "reps": 10
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "sat": {
+     "name": "Long run",
+     "short": "Long",
+     "min": 82,
+     "met": 8.5,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "stopwatch",
+       "name": "Long run",
+       "miles": 6,
+       "log": [
+        "distance"
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "sun": {
+     "name": "Rest",
+     "rest": true
+    }
+   }
+  },
+  {
+   "note": "Race week. Two light days, a short run Tuesday and Thursday, then the half marathon on Sunday.",
+   "days": {
+    "mon": {
+     "name": "Light strength",
+     "min": 33,
+     "met": 1.6,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Back squat",
+       "sets": 2,
+       "reps": 6,
+       "rest": 120,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Bench press",
+       "sets": 2,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Pull-ups",
+       "sets": 3,
+       "reps": 4,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Pull-ups, best set"
+      },
+      {
+       "type": "circuit",
+       "name": "Core",
+       "rounds": 2,
+       "rest": 30,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side plank, left",
+         "seconds": 30
+        },
+        {
+         "name": "Side plank, right",
+         "seconds": 30
+        },
+        {
+         "name": "Dead bug",
+         "seconds": 40
+        }
+       ]
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "tue": {
+     "name": "Easy run",
+     "min": 37,
+     "met": 3.17,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "intervals",
+       "name": "Easy run",
+       "rounds": 4,
+       "work": 300,
+       "rest": 60,
+       "between": "Walk"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "wed": {
+     "name": "Light upper body",
+     "min": 24,
+     "met": 0.95,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up",
+       "seconds": 300
+      },
+      {
+       "type": "sets",
+       "name": "Dumbbell shoulder press",
+       "sets": 2,
+       "reps": 10,
+       "rest": 75,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Cable face pull",
+       "sets": 2,
+       "reps": 15,
+       "rest": 45,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Barbell row",
+       "sets": 2,
+       "reps": 8,
+       "rest": 90,
+       "log": [
+        "weight",
+        "reps"
+       ],
+       "restAfter": 60
+      },
+      {
+       "type": "sets",
+       "name": "Push-ups",
+       "sets": 2,
+       "reps": 12,
+       "rest": 60,
+       "log": [
+        "reps"
+       ],
+       "restAfter": 60,
+       "share": 0.5,
+       "of": "Push-ups, best set"
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "thu": {
+     "name": "Agility and run",
+     "min": 32,
+     "met": 2.72,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "circuit",
+       "name": "Agility",
+       "rounds": 2,
+       "rest": 60,
+       "restAfter": 60,
+       "items": [
+        {
+         "name": "Side shuffles",
+         "seconds": 20
+        },
+        {
+         "name": "Line hops",
+         "seconds": 20
+        },
+        {
+         "name": "High knees",
+         "seconds": 20
+        },
+        {
+         "name": "Skater jumps",
+         "seconds": 20
+        },
+        {
+         "name": "Box step-overs",
+         "seconds": 20
+        }
+       ]
+      },
+      {
+       "type": "intervals",
+       "name": "Quick 1, easy 2",
+       "rounds": 5,
+       "work": 60,
+       "rest": 120,
+       "between": "Easy"
+      },
+      {
+       "type": "timed",
+       "name": "Cool-down walk",
+       "seconds": 180
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 180
+      }
+     ]
+    },
+    "fri": {
+     "name": "Rest",
+     "rest": true
+    },
+    "sat": {
+     "name": "Shake the legs out",
+     "short": "Jog",
+     "min": 20,
+     "met": 1.59,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "timed",
+       "name": "Easy jog",
+       "seconds": 600
+      },
+      {
+       "type": "timed",
+       "name": "Stretch",
+       "seconds": 300
+      }
+     ]
+    },
+    "sun": {
+     "name": "Half marathon",
+     "short": "Race",
+     "min": 163,
+     "met": 18.05,
+     "blocks": [
+      {
+       "type": "timed",
+       "name": "Warm-up walk",
+       "seconds": 300
+      },
+      {
+       "type": "stopwatch",
+       "name": "Half marathon",
+       "miles": 13.1,
+       "log": [
+        "distance"
+       ]
+      }
+     ]
+    }
+   }
   }
+ ],
+ "restDay": {
+  "name": "Easy stretch",
+  "blocks": [
+   {
+    "type": "timed",
+    "name": "Calf against the wall, left",
+    "seconds": 30,
+    "restAfter": 8
+   },
+   {
+    "type": "timed",
+    "name": "Calf against the wall, right",
+    "seconds": 30,
+    "restAfter": 8
+   },
+   {
+    "type": "timed",
+    "name": "Kneeling hip stretch, left",
+    "seconds": 30,
+    "restAfter": 8
+   },
+   {
+    "type": "timed",
+    "name": "Kneeling hip stretch, right",
+    "seconds": 30,
+    "restAfter": 8
+   },
+   {
+    "type": "timed",
+    "name": "Hamstring with a towel, left",
+    "seconds": 30,
+    "restAfter": 8
+   },
+   {
+    "type": "timed",
+    "name": "Hamstring with a towel, right",
+    "seconds": 30,
+    "restAfter": 8
+   },
+   {
+    "type": "timed",
+    "name": "Figure four, left",
+    "seconds": 30,
+    "restAfter": 8
+   },
+   {
+    "type": "timed",
+    "name": "Figure four, right",
+    "seconds": 30,
+    "restAfter": 8
+   },
+   {
+    "type": "timed",
+    "name": "Standing quad, left",
+    "seconds": 30,
+    "restAfter": 8
+   },
+   {
+    "type": "timed",
+    "name": "Standing quad, right",
+    "seconds": 30,
+    "restAfter": 8
+   },
+   {
+    "type": "timed",
+    "name": "Chest in a doorway",
+    "seconds": 30,
+    "restAfter": 8
+   },
+   {
+    "type": "timed",
+    "name": "Child's pose",
+    "seconds": 30
+   }
+  ]
+ },
+ "swaps": {
+  "Warm-up": [
+   [
+    "No treadmill or room to walk",
+    "March in place and do easy jumping jacks for 5 minutes, then 10 leg swings each side."
+   ]
+  ],
+  "Box jumps": [
+   [
+    "No box",
+    "Squat jumps, same sets and reps. Land softly and stand still before the next one."
+   ],
+   [
+    "Sore knees or a low ceiling",
+    "Quick step-ups on a stair, 8 each leg."
+   ]
+  ],
+  "Back squat": [
+   [
+    "No rack or bar",
+    "Goblet squat: hold your heaviest dumbbell at your chest, 12 reps, 3 seconds down."
+   ],
+   [
+    "No weights",
+    "Split squats with your back foot on a chair, 12 each leg."
+   ]
+  ],
+  "Romanian deadlift": [
+   [
+    "No bar",
+    "The same move with a dumbbell in each hand, 10 reps."
+   ],
+   [
+    "No weights",
+    "Single-leg hip bridges on the floor, 12 each leg."
+   ]
+  ],
+  "Leg press": [
+   [
+    "No leg press",
+    "Walking lunges with dumbbells, 10 each leg."
+   ],
+   [
+    "No weights",
+    "Wall sit, 45 seconds a set."
+   ]
+  ],
+  "Calf raises": [
+   [
+    "No weight or machine",
+    "One leg at a time on the edge of a stair, slow, 12 each leg."
+   ]
+  ],
+  "Side plank": [
+   [
+    "Too hard, or a sore shoulder",
+    "Rest your bottom knee on the floor and keep your hips up."
+   ]
+  ],
+  "Dead bug": [
+   [
+    "Your back lifts off the floor",
+    "Bird dog: on hands and knees, reach the opposite arm and leg, 40 seconds."
+   ]
+  ],
+  "Trap bar deadlift": [
+   [
+    "No trap bar",
+    "Straight bar deadlift, same reps, a little lighter."
+   ],
+   [
+    "No bar at all",
+    "Dumbbell deadlift with your two heaviest, 12 reps."
+   ]
+  ],
+  "Bench press": [
+   [
+    "No bar, or lifting without safety bars",
+    "Dumbbell bench press, 10 reps."
+   ],
+   [
+    "No bench",
+    "Dumbbell press lying on the floor, 12 reps."
+   ],
+   [
+    "No weights",
+    "Push-ups with your feet on a chair. Stop 2 short of your most."
+   ]
+  ],
+  "Pull-ups, best set": [
+   [
+    "No bar today",
+    "Leave the test for the next day you have one, and do cable pulldowns, 10 reps."
+   ]
+  ],
+  "Push-ups, best set": [
+   [
+    "Sore wrists",
+    "Hold a pair of dumbbells on the floor as handles."
+   ]
+  ],
+  "Pull-ups": [
+   [
+    "No bar",
+    "Cable pulldowns, 10 reps. If the pulley sits low, cable rows."
+   ],
+   [
+    "Out of reps",
+    "Step up to the top and lower yourself for 4 seconds."
+   ],
+   [
+    "No gear at all",
+    "Rows with a loaded backpack, 15 reps."
+   ]
+  ],
+  "Dumbbell shoulder press": [
+   [
+    "No dumbbells",
+    "Straight bar press, standing, 8 light reps."
+   ],
+   [
+    "No weights",
+    "Pike push-ups with your hips high, 8 reps."
+   ]
+  ],
+  "Push-ups": [
+   [
+    "Out of reps",
+    "Put your hands on the bench and finish the set."
+   ],
+   [
+    "Too easy",
+    "Put your feet on the bench."
+   ],
+   [
+    "Sore wrists",
+    "Hold a pair of dumbbells on the floor as handles."
+   ]
+  ],
+  "Cable face pull": [
+   [
+    "No cable",
+    "Bend over and raise light dumbbells out to the sides, 15 reps."
+   ],
+   [
+    "No weights",
+    "Lie face down and lift your arms in a Y, 15 reps."
+   ]
+  ],
+  "Dumbbell bench press": [
+   [
+    "No dumbbells",
+    "Straight bar bench press, 10 reps, lighter than on strength day."
+   ],
+   [
+    "No weights",
+    "Push-ups with your hands wide. Stop 2 short of your most."
+   ]
+  ],
+  "Barbell row": [
+   [
+    "No bar",
+    "One-arm dumbbell row with a hand on the bench, 10 each arm."
+   ],
+   [
+    "No weights",
+    "Rows with a loaded backpack, 15 reps."
+   ]
+  ],
+  "Cable curl": [
+   [
+    "No cable",
+    "Dumbbell curls, 12 reps."
+   ]
+  ],
+  "Cable pushdown": [
+   [
+    "No cable",
+    "Hold one dumbbell overhead and bend your elbows behind you, 12 reps."
+   ],
+   [
+    "No weights",
+    "Push-ups with your hands close together, 10 reps."
+   ]
+  ],
+  "Lateral raise": [
+   [
+    "No light dumbbells",
+    "One arm at a time on the cable, or a water bottle in each hand, 20 reps."
+   ]
+  ],
+  "Hanging knee raise": [
+   [
+    "No bar, or tired hands",
+    "Lie down and raise straight legs, 12 reps."
+   ]
+  ],
+  "Plank": [
+   [
+    "Too hard",
+    "Drop your knees, keep a straight line from head to knees."
+   ],
+   [
+    "Too easy",
+    "Lift one foot, switch halfway."
+   ]
+  ],
+  "Cable chop, each side": [
+   [
+    "No cable",
+    "Sit, lean back and turn side to side with a dumbbell, 10 each side."
+   ],
+   [
+    "No weights",
+    "Bicycle crunches, 10 each side."
+   ]
+  ],
+  "Side shuffles": [
+   [
+    "No room",
+    "Quick side steps over a line on the floor."
+   ]
+  ],
+  "Line hops": [
+   [
+    "Sore ankles or shins",
+    "Fast feet in place, staying low."
+   ]
+  ],
+  "High knees": [
+   [
+    "Need to be quiet",
+    "March fast with high knees and no jump."
+   ]
+  ],
+  "Skater jumps": [
+   [
+    "Sore knees or a slick floor",
+    "Side lunges, one side then the other."
+   ]
+  ],
+  "Box step-overs": [
+   [
+    "No box",
+    "Step-ups on a stair, switching legs."
+   ]
+  ],
+  "Easy run": [
+   [
+    "Bad weather",
+    "Treadmill, same running and walking minutes."
+   ],
+   [
+    "Sore legs",
+    "Walk uphill on the treadmill, or ride a bike, for the same minutes."
+   ]
+  ],
+  "Quick 1, easy 2": [
+   [
+    "On the treadmill",
+    "Go about 1.5 mph faster for the quick minute, then back down."
+   ],
+   [
+    "No running today",
+    "Walk a steep incline for the quick minute, flat for the easy two."
+   ]
+  ],
+  "Race effort": [
+   [
+    "On the treadmill",
+    "Same effort at a 1 percent incline."
+   ],
+   [
+    "Tired legs",
+    "Make it an easy run for the same minutes."
+   ]
+  ],
+  "Long run": [
+   [
+    "Bad weather",
+    "Treadmill, same miles and the same walk breaks."
+   ],
+   [
+    "Not enough time",
+    "Do the miles you can. Do not add them to another day."
+   ],
+   [
+    "Sore legs",
+    "Walk the whole distance, or as much of it as feels fine."
+   ]
+  ],
+  "Easy jog": [
+   [
+    "Sore or nervous legs",
+    "Walk instead. Nothing today makes you fitter for tomorrow."
+   ]
+  ],
+  "Calf against the wall": [
+   [
+    "No wall",
+    "Stand on a stair and let one heel hang."
+   ]
+  ],
+  "Kneeling hip stretch": [
+   [
+    "Hard floor",
+    "Put a pillow under the knee, or stand in a long lunge."
+   ]
+  ],
+  "Hamstring with a towel": [
+   [
+    "No towel",
+    "Sit with one leg straight and lean toward your toes."
+   ]
+  ],
+  "Figure four": [
+   [
+    "Tight on the floor",
+    "Sit on a chair and rest one ankle on the other knee."
+   ]
+  ],
+  "Standing quad": [
+   [
+    "Losing your balance",
+    "Lie on your side and pull the top heel in."
+   ]
+  ],
+  "Chest in a doorway": [
+   [
+    "No doorway",
+    "Clasp your hands behind you and lift them."
+   ]
+  ],
+  "Child's pose": [
+   [
+    "Sore knees",
+    "Lie on your back and hug your knees."
+   ]
+  ]
+ },
+ "info": [
+  {
+   "title": "How heavy",
+   "lines": [
+    "End most sets with 2 good reps still in you.",
+    "Every set hit its reps like that? Next time add 5 lb to upper-body lifts and 10 lb to leg lifts.",
+    "Heaviest dumbbells feel easy? Take 3 seconds on the way down, then go up to 15 reps.",
+    "Lifting alone: set the rack's safety bars before you squat or bench."
+   ]
+  },
+  {
+   "title": "How fast",
+   "lines": [
+    "Easy: you can talk in full sentences. Most running is this.",
+    "Quick: a few words at a time.",
+    "Race effort: a pace you could hold for more than two hours.",
+    "Walk breaks count as part of the run. Take them from the start, not when you are tired."
+   ]
+  },
+  {
+   "title": "Long runs, food and water",
+   "lines": [
+    "From 8 miles up, take 30 to 60 grams of carbs an hour. A gel or a banana is about 25.",
+    "Drink when you are thirsty, about 2 to 3 cups an hour.",
+    "Try on long runs what you plan to use in the race. Nothing new on race day."
+   ]
+  },
+  {
+   "title": "Rest",
+   "lines": [
+    "Sleep 7 hours or more. It counts as much as any set.",
+    "Bad night or heavy legs: do the day with one set fewer, or walk the run."
+   ]
+  },
+  {
+   "title": "If you miss a day",
+   "lines": [
+    "Let it go and do today's workout. Don't double up.",
+    "Short week? Keep the long run first, then legs, then strength.",
+    "Missed a long run? Do that distance the next week."
+   ]
+  },
+  {
+   "title": "When to stop",
+   "lines": [
+    "Pain that changes how you run: stop and walk home. No running until walking feels normal. If it lasts a week, have someone look at it.",
+    "Chest pain or feeling faint: stop and get help right away."
+   ]
+  },
+  {
+   "title": "Race week",
+   "lines": [
+    "Eat more bread, rice and pasta from Thursday on.",
+    "Eat breakfast 1 to 4 hours before the start, something you have had before a long run.",
+    "Start slower than feels right, and take your first walk break at 5 minutes."
+   ]
+  }
+ ]
 }

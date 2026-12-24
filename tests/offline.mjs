@@ -94,9 +94,10 @@ await c.close(); delete edge['./'];
 // Its worker asks for every file by itself and takes its own old copy of one that does not come within three seconds, so
 // an old page can meet new files and the other way round. Whatever comes when: what opens is whole, and it ends in the new one.
 const first = fs.mkdtempSync(path.join(os.tmpdir(), 'workout-first-')), v3 = publish(3);
-for (const f of ['nozoom.js', 'schedule.json', 'icon.svg', 'icon-180.png', 'manifest.webmanifest', 'fonts']) fs.cpSync(at(f), path.join(first, f), { recursive: true });
+for (const f of ['nozoom.js', 'icon.svg', 'icon-180.png', 'manifest.webmanifest', 'fonts']) fs.cpSync(at(f), path.join(first, f), { recursive: true });
 for (const f of ['index.html', 'app.js', 'style.css', 'sw.js']) fs.cpSync(path.join(repo, 'first', f), path.join(first, f));
 fs.cpSync(path.join(repo, 'first/oxanium.woff2'), path.join(first, 'fonts/oxanium.woff2'));
+fs.cpSync(path.join(repo, 'tests/sample.json'), path.join(first, 'schedule.json')); // (one repeating week: the plan's twelve weeks are news to it)
 const LOG = '[{"id":1798000000000,"date":"2026-12-23","day":"wed","name":"Push day","start":"2026-12-23T13:46:40.000Z","mins":52,"done":true,"blocks":[{"name":"Warm-up","secs":300,"skipped":false}]}]';
 const move = async ({ wait = {}, stale = [] }) => { // wait: files that take long, in ms; stale: old ones GitHub still hands out
   let moved = false; const said = [];

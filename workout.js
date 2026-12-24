@@ -10,7 +10,7 @@
   const ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
   const WD = { mon: 'Monday', tue: 'Tuesday', wed: 'Wednesday', thu: 'Thursday', fri: 'Friday', sat: 'Saturday', sun: 'Sunday' };
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-  const SET_GUESS = 40, OPEN_GUESS = 600; // seconds a set, or a stopwatch nobody has run yet, is assumed to take: for the day's total and the bars only
+  const SET_GUESS = 40, OPEN_GUESS = 600, MILE = 720; // seconds a set, a stopwatch nobody has run yet, or a mile is assumed to take: for the day's total and the bars only
   const GLIDE = 'cubic-bezier(.32,.72,0,1)', OUT = 'cubic-bezier(.22,1,.36,1)', RISE = 'cubic-bezier(.45,.05,.55,.95)'; // settles, arrives, turns round at the top
 
   const store = {
@@ -28,8 +28,9 @@
   const span = s => s % 60 === 0 ? `${s / 60} min` : s < 60 ? `${s} sec` : fmt(s);
   const num = v => { const n = parseFloat(v); return isFinite(n) ? n : null; };
   const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`;
+  const miles = n => count(n, 'mile'), hours = m => (m < 90 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
 
-  const app = $('#app'), home = $('#home'), strip = $('#strip'), pager = $('#pager'), logEl = $('#log'), runEl = $('#run');
+  const app = $('#app'), home = $('#home'), strip = $('#strip'), pager = $('#pager'), logEl = $('#log'), infoEl = $('#info'), runEl = $('#run');
   const stage = $('#stage'), green = $('#green'), base = $('#base'), ink = $('#ink'), neg = $('#neg'), keys = $('#keys');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -40,13 +41,16 @@
   let audio = null, lock = null;
   if (!Array.isArray(log)) log = [];
 
+  const Plan = window.Plan;
+  let plan = null; // where today is in the plan (Plan.weekAt)
   const unit = () => (SCHED && SCHED.unit) || 'lb';
   const dunit = () => (SCHED && SCHED.distanceUnit) || 'mi';
 
   // ---- the schedule ----
-  function dayOf(key) {
-    const d = (SCHED.days || {})[key] || {}, blocks = d.rest ? [] : d.blocks || [];
-    return { name: d.name || 'Rest', short: d.short, blocks };
+  // `extra`: what a rest day offers to whoever wants it (the stretch). It is never owed, so it never counts as missed.
+  function dayOf(key, days = plan.days) {
+    const d = days[key] || {}, blocks = d.rest ? [] : d.blocks || [];
+    return { name: d.name || 'Rest', short: d.short, min: d.min, blocks, extra: (d.rest && SCHED.restDay) || null };
   }
   // The name under a day's column: `short` from the schedule, else the word that tells the days apart ("Easy run" is Run).
   const PLAIN = new Set(['day', 'easy', 'long', 'short', 'light', 'heavy', 'hard', 'full', 'the', 'and', 'a', 'my']);
@@ -56,10 +60,10 @@
   }
   function describe(b) {
     if (b.type === 'timed') return span(b.seconds);
-    if (b.type === 'sets') return `${b.sets} × ${b.reps}`;
+    if (b.type === 'sets') return b.max ? 'All you can' : `${b.sets} × ${Plan.repsFor(b, log)}`;
     if (b.type === 'circuit') return count(b.rounds, 'round');
     if (b.type === 'intervals') return `${b.rounds} × ${span(b.work)}`;
-    return 'Stopwatch';
+    return b.miles ? miles(b.miles) : 'Stopwatch';
   }
 
   // A day's blocks as the steps the timer walks through, in order.
@@ -69,16 +73,16 @@
     blocks.forEach((b, bi) => {
       const base = { b: bi, name: b.name, fields: [] };
       if (b.type === 'timed') S.push({ ...base, kind: 'work', secs: b.seconds, fields: b.log || [] });
-      else if (b.type === 'stopwatch') S.push({ ...base, kind: 'work', secs: null, up: true, fields: b.log || [] });
+      else if (b.type === 'stopwatch') S.push({ ...base, kind: 'work', secs: null, up: true, miles: b.miles, sub: b.miles ? miles(b.miles) : '', fields: b.log || [] });
       else if (b.type === 'sets') {
         for (let s = 1; s <= b.sets; s++) {
-          S.push({ ...base, kind: 'work', secs: null, set: s, reps: b.reps, sub: `Set ${s} of ${b.sets}`, fields: b.log || [] });
+          S.push({ ...base, kind: 'work', secs: null, set: s, reps: b.max ? null : Plan.repsFor(b, log), max: b.max, of: b.of, share: b.share, sub: b.max ? 'As many as you can' : `Set ${s} of ${b.sets}`, fields: b.log || [] });
           if (s < b.sets && b.rest) S.push({ ...base, kind: 'rest', secs: b.rest });
         }
       } else if (b.type === 'intervals') {
         for (let r = 1; r <= b.rounds; r++) {
           S.push({ ...base, kind: 'work', secs: b.work, sub: `Round ${r} of ${b.rounds}` });
-          if (r < b.rounds && b.rest) S.push({ ...base, kind: 'rest', secs: b.rest });
+          if (r < b.rounds && b.rest) S.push({ ...base, kind: 'rest', secs: b.rest, label: b.between });
         }
       } else if (b.type === 'circuit') {
         for (let r = 1; r <= b.rounds; r++) {
@@ -97,6 +101,7 @@
     const m = Math.round(s / 60);
     return open ? (m ? `about ${m} min and a stopwatch` : 'stopwatch') : `about ${m} min`;
   }
+  const lasts = (day, steps) => (day.min ? `about ${hours(day.min)}` : estimate(steps));
 
   // ---- what the log says ----
   let last = new Map(); // a block's name -> the newest session it was done in
@@ -110,8 +115,8 @@
     if (l.b.sets && l.b.sets.length) return 'Last time ' + setText(l.b.sets[Math.min((set || Infinity) - 1, l.b.sets.length - 1)]);
     return l.b.distance != null ? `Last time ${l.b.distance} ${dunit()} in ${fmt(l.b.secs)}` : '';
   }
-  function weekDates() {
-    const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+  function weekDates(start) { // of this week, or of the one that starts on `start`
+    const d = start ? noon(start) : new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7);
     return ORDER.map((k, i) => { const x = new Date(d); x.setDate(d.getDate() + i); return ymd(x); });
   }
 
@@ -121,7 +126,7 @@
     const a = []; let x = 0, end = 0;
     steps.forEach((s, j) => {
       if (s.b !== bi) return;
-      const l = s.up && last.get(s.name), len = s.secs != null ? s.secs : s.up ? (l && l.b.secs) || OPEN_GUESS : SET_GUESS;
+      const l = s.up && last.get(s.name), len = s.secs != null ? s.secs : s.up ? (s.miles ? s.miles * MILE : (l && l.b.secs) || OPEN_GUESS) : SET_GUESS;
       if (s.kind === 'work') { a.push({ x, len, j, k: a.length, up: s.up }); end = x + len; }
       x += len;
     });
@@ -153,54 +158,65 @@
   let cur = 0, week = [], cols = [], pages = [], leaves = [], sel = null, flip = null, pw = 0, cw = 0;
 
   function readWeek() {
-    const dates = weekDates(), today = ymd(new Date()), first = log.reduce((a, e) => (e.date < a ? e.date : a), '9');
+    const today = ymd(new Date()); plan = Plan.weekAt(SCHED, today);
+    const dates = weekDates(plan.state === 'before' ? SCHED.start : null), first = log.reduce((a, e) => (e.date < a ? e.date : a), '9');
     week = ORDER.map((key, i) => {
-      const day = dayOf(key), date = dates[i], when = date === today ? 0 : date < today ? -1 : 1;
+      const day = dayOf(key), what = day.extra || day, date = dates[i], when = date === today ? 0 : date < today ? -1 : 1;
       const did = log.filter(e => e.date >= dates[0] && e.date <= dates[6] && (e.day || DAYS[noon(e.date).getDay()]) === key);
       // a block is done when any session of this day, this week, has it (a session from before the schedule was changed
       // counts for the whole day); no day before the first one ever logged counts as missed
-      const same = did.filter(e => e.name === day.name), old = did.length && !same.length, steps = flatten(day);
-      const left = !when ? 'open' : when < 0 && date >= first ? 'miss' : 'next', rows = day.blocks.map((b, j) => row(steps, j));
-      const part = day.blocks.map((b, j) => (old ? Infinity : Math.max(0, ...same.map(e => { // of the fullest of these sessions
+      const same = did.filter(e => e.name === what.name), old = did.length && !same.length && !day.extra, steps = flatten(what);
+      const left = day.extra ? 'next' : !when ? 'open' : when < 0 && date >= first ? 'miss' : 'next', rows = what.blocks.map((b, j) => row(steps, j));
+      const part = what.blocks.map((b, j) => (old ? Infinity : Math.max(0, ...same.map(e => { // of the fullest of these sessions
         const x = (e.blocks || [])[j], y = x && x.name === b.name ? x : (e.blocks || []).find(z => z.name === b.name);
         return y && !y.skipped ? doneIn(rows[j], { ...y, whole: e.done }) : 0;
       }))));
-      return { key, day, date, when, did: did[0], left, rows, part, state: part.map(n => (n ? 'done' : left)), steps };
+      return { key, day, what, date, when, did: did[0], left, rows, part, state: part.map(n => (n ? 'done' : left)), steps };
     });
   }
   function dayLabel(d) {
     const n = d.day.blocks.length, done = d.state.filter(s => s === 'done').length;
-    return `${WD[d.key]}${d.when ? '' : ', today'}: ${n ? `${d.day.name}, ${count(n, 'block')}, ${done === n ? 'done' : done ? done + ' done' : d.state[0] === 'miss' ? 'missed' : d.when > 0 ? 'to come' : 'still open'}` : 'rest'}`;
+    return `${WD[d.key]}${d.when ? '' : ', today'}: ${n ? `${d.day.name}, ${count(n, 'block')}, ${done === n ? 'done' : done ? done + ' done' : d.state[0] === 'miss' ? 'missed' : d.when > 0 ? 'to come' : 'still open'}` : `rest${d.day.extra ? ', with a stretch if you want it' : ''}`}`;
   }
   function column(d, i, tag) {
     const n = d.day.blocks.length, sh = n ? shortOf(d.day) : 'Rest', all = n && d.state.every(s => s === 'done');
     const attrs = tag === 'button' ? ` data-act="day" data-day="${d.key}" aria-label="${esc(dayLabel(d))}"${d.when ? '' : ' aria-current="date"'}` : '';
     return `<${tag} class="col${d.when ? '' : ' now'}${n ? '' : ' rests'}${all ? ' did' : ''}"${attrs}><span class="wd">${d.when ? WD[d.key].slice(0, 3) : 'Today'}</span>
-      <span class="stk">${n ? d.state.map(s => `<i class="${s}"></i>`).join('') : '<i class="dash"></i>'}</span><span class="sh${sh.length > 7 ? ' long' : ''}">${esc(sh)}</span></${tag}>`;
+      <span class="stk">${n ? d.state.map(s => `<i class="${s}"></i>`).join('') : `<i class="${d.did && d.day.extra ? 'done' : 'dash'}"></i>`}</span><span class="sh${sh.length > 7 ? ' long' : ''}">${esc(sh)}</span></${tag}>`;
   }
   function dateText(d) { const x = noon(d.date), t = `${MONTHS[x.getMonth()].slice(0, 3)} ${x.getDate()}`; return d.when ? `${WD[d.key].slice(0, 3)}, ${t}` : t; }
-  function page(d, i) {
-    const n = d.day.blocks.length, e = d.did;
-    let h = `<section class="page" data-day="${d.key}" aria-label="${WD[d.key]}"><div class="leaf"><div class="in"><h1 class="title">${esc(n || d.day.name !== 'Rest' ? d.day.name : 'Rest day')}</h1>`;
-    const foot = (SCHED.name ? `<p class="last plan">${esc(SCHED.name)}</p>` : '') + '</div></div></section>';
-    if (!n) {
-      let j = 1; while (j < 7 && !week[(i + j) % 7].day.blocks.length) j++;
-      const nx = week[(i + j) % 7], day = i + j < 7 && !nx.when ? 'Today' : !d.when && j === 1 ? 'Tomorrow' : WD[nx.key];
-      return h + `<p class="sub"><span>${nx.day.blocks.length ? `${day}: ${esc(nx.day.name)}, ${count(nx.day.blocks.length, 'block')}` : ''}</span><span>${dateText(d)}</span></p>` + foot;
+  // The first day after day `i` that has something to do: in this week, or in the plan's next one.
+  function soon(i) {
+    if (plan.state === 'after') return whichWeek();
+    const then = plan.of > 1 ? (SCHED.weeks[plan.i + 1] || {}).days || {} : plan.days;
+    for (let j = 1; j < 7; j++) {
+      const k = (i + j) % 7, day = i + j < 7 ? week[k].day : dayOf(ORDER[k], then); if (!day.blocks.length) continue;
+      return `${i + j < 7 && !week[k].when ? 'Today' : !week[i].when && j === 1 ? 'Tomorrow' : WD[ORDER[k]]}: ${esc(day.name)}`;
     }
-    const sub = e ? `${e.done ? 'Done' : 'Ended early'}${e.date === d.date ? '' : ' ' + WD[DAYS[noon(e.date).getDay()]]}, ${e.mins} min` : `${count(n, 'block')}, ${estimate(d.steps)}`;
-    const scale = Math.max(...d.rows.map(r => r.end), 1);
-    h += `<p class="sub"><span>${esc(sub)}</span><span>${dateText(d)}</span></p><ol class="blocks">`;
-    return h + d.day.blocks.map((b, j) => {
-      const l = lastText(b.name);
-      return `<li class="block"><div class="ln"><b class="n">${esc(b.name)}</b><span class="d">${esc(describe(b))}</span></div>${bars(d.rows[j], scale, s => (s.k < d.part[j] ? 'done' : d.left))}${l ? `<p class="last">${esc(l)}</p>` : ''}</li>`;
-    }).join('') + '</ol>' + foot;
+    return '';
+  }
+  const longDate = s => { const x = noon(s); return `${WD[DAYS[x.getDay()]]}, ${MONTHS[x.getMonth()]} ${x.getDate()}`; };
+  const whichWeek = () => (plan.of < 2 ? SCHED.name || '' : plan.state === 'before' ? `Week 1 of ${plan.of}, from ${longDate(SCHED.start)}` : plan.state === 'after' ? `The ${plan.of} weeks are done` : `Week ${plan.i + 1} of ${plan.of}`);
+  const SWAP = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 7h13M12.5 3.5 16 7l-3.5 3.5M17 13.5H4M7.500 10 4 13.500 7.500 17"/></svg>';
+  const otherWays = name => Plan.swapsFor(SCHED, name);
+  function page(d, i) {
+    const n = d.day.blocks.length, e = d.did, scale = Math.max(...d.rows.map(r => r.end), 1);
+    let h = `<section class="page" data-day="${d.key}" aria-label="${WD[d.key]}"><div class="leaf"><div class="in"><h1 class="title">${esc(n || d.day.name !== 'Rest' ? d.day.name : 'Rest day')}</h1>`;
+    const foot = `<p class="last plan">${esc(plan.state === 'after' ? SCHED.name : whichWeek())}</p></div></div></section>`;
+    const list = () => '<ol class="blocks">' + d.what.blocks.map((b, j) => {
+      const l = lastText(b.name), parts = (b.items || [b]).map(x => x.name), swap = parts.some(otherWays);
+      return `<li class="block"><div class="ln"><span class="nm"><b class="n">${esc(b.name)}</b>${swap ? `<button class="swap" data-act="alt" data-day="${d.key}" data-b="${j}" aria-label="Other ways to do ${esc(b.name)}">${SWAP}</button>` : ''}</span><span class="d">${esc(describe(b))}</span></div>${bars(d.rows[j], scale, s => (s.k < d.part[j] ? 'done' : d.left))}${b.items ? `<p class="last">${esc(parts.join(', '))}</p>` : ''}${l ? `<p class="last">${esc(l)}</p>` : ''}</li>`;
+    }).join('') + '</ol>';
+    if (!n) return h + `<p class="sub"><span>${soon(i)}</span><span>${dateText(d)}</span></p>`
+      + (d.day.extra ? `<h2 class="part">${esc(d.what.name)}</h2><p class="sub"><span>${e ? `Done, ${e.mins} min` : `If you want it, ${estimate(d.steps)}`}</span></p>${list()}` : '') + foot;
+    const sub = e ? `${e.done ? 'Done' : 'Ended early'}${e.date === d.date ? '' : ' ' + WD[DAYS[noon(e.date).getDay()]]}, ${e.mins} min` : `${count(n, 'block')}, ${lasts(d.day, d.steps)}`;
+    return h + `<p class="sub"><span>${esc(sub)}</span><span>${dateText(d)}</span></p>` + list() + foot;
   }
 
   // Draws the week afresh and opens it on day `i` (none: today). Everything after that moves what is already there.
   function drawWeek(i) {
     readWeek();
-    cur = i == null ? week.findIndex(d => !d.when) : i; built = ymd(new Date());
+    cur = i == null ? Math.max(0, week.findIndex(d => (plan.state === 'before' ? d.day.blocks.length : !d.when))) : i; built = ymd(new Date());
     const most = Math.max(5, ...week.map(d => d.day.blocks.length)), gap = most > 6 ? 2 : 3, h = Math.min(8, (60 - gap * (most - 1)) / most);
     strip.style.setProperty('--bg', gap + 'px'); strip.style.setProperty('--bh', h.toFixed(2) + 'px'); strip.style.setProperty('--bl', h < 6 ? '1px' : '1.5px');
     strip.innerHTML = `<div class="cols">${week.map((d, j) => column(d, j, 'button')).join('')}</div>
@@ -214,7 +230,8 @@
   function mark() {
     cols.forEach((c, j) => c.setAttribute('aria-pressed', String(j === cur)));
     pages.forEach((p, j) => { p.classList.toggle('on', j === cur); p.setAttribute('aria-hidden', String(j !== cur)); });
-    const d = week[cur], b = $('#start'); b.hidden = !d.day.blocks.length; b.textContent = d.did ? 'Start again' : 'Start'; b.classList.toggle('again', !!d.did);
+    const d = week[cur], b = $('#start'); b.hidden = !d.what.blocks.length; b.textContent = d.day.extra ? (d.did ? 'Stretch again' : 'Start the stretch') : d.did ? 'Start again' : 'Start'; b.classList.toggle('again', !!d.did || !!d.day.extra);
+    $('#k-home [data-act=info]').hidden = !SCHED.info;
   }
   function choose(i) { if (i === cur) return; cur = i; mark(); }
 
@@ -293,29 +310,107 @@
   // The strip opens out into the month, and folds back: the paper slides down off the calendar while the week, lying on
   // top of it, fades away. Both start from the same band and the same paper, so only the words are seen to change: the old
   // ones go first, then the new ones come, or the two would be read through each other.
-  const unfold = () => { const f = h => h.offsetHeight; return f($('#home .band')) - f(logEl.querySelector('.band')); };
-  const words = (from, to, o) => logEl.querySelectorAll('.cal, .in').forEach(el => play(el, [{ opacity: from }, { opacity: to }], { easing: 'ease-out', fill: 'both', ...o }));
-  function openLog() {
-    drawLog(); view = app.dataset.view = 'log'; logEl.hidden = false; logEl.scrollTop = 0; showKeys('log');
+  const side = () => (view === 'info' ? infoEl : logEl); // the page that is open beside the week, or makes way for it
+  const unfold = el => { const f = h => h.offsetHeight; return f($('#home .band')) - f(el.querySelector('.band')); };
+  const words = (el, from, to, o) => el.querySelectorAll('.cal, .cols, .in').forEach(x => play(x, [{ opacity: from }, { opacity: to }], { easing: 'ease-out', fill: 'both', ...o }));
+  function openPage(name) {
+    view = app.dataset.view = name; const el = side(); if (name === 'log') drawLog(); else drawInfo(plan.i);
+    el.hidden = false; el.scrollTop = 0; showKeys(name); if (name === 'info') fitInfo();
     const gone = () => { home.hidden = view !== 'home'; };
     if (still.matches) return gone();
-    play(logEl.querySelector('.sheet'), [{ transform: `translateY(${unfold()}px)` }, { transform: 'none' }], { duration: 440, easing: GLIDE });
-    words(0, 1, { duration: 220, delay: 90 });
+    play(el.querySelector('.sheet'), [{ transform: `translateY(${unfold(el)}px)` }, { transform: 'none' }], { duration: 440, easing: GLIDE });
+    words(el, 0, 1, { duration: 220, delay: 90 });
     play(home, [{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).onfinish = e => { gone(); e.target.cancel(); };
   }
-  function closeLog() {
-    home.hidden = false; view = app.dataset.view = 'home'; fitWeek(); showKeys('home');
-    const gone = () => { logEl.hidden = view !== 'log'; };
+  function closePage() {
+    const el = side(), name = view; home.hidden = false; view = app.dataset.view = 'home'; fitWeek(); showKeys('home');
+    const gone = () => { el.hidden = view !== name; };
     if (still.matches) return gone();
-    words(1, 0, { duration: 100 });
-    if (logEl.scrollTop < 40) play(logEl.querySelector('.sheet'), [{ transform: 'none' }, { transform: `translateY(${unfold()}px)` }], { duration: 340, easing: GLIDE, fill: 'forwards' });
+    words(el, 1, 0, { duration: 100 });
+    if (el.scrollTop < 40) play(el.querySelector('.sheet'), [{ transform: 'none' }, { transform: `translateY(${unfold(el)}px)` }], { duration: 340, easing: GLIDE, fill: 'forwards' });
     play(home, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 90, easing: 'ease-out', fill: 'backwards' }).onfinish = gone;
   }
+
+  // ---- the plan: all its weeks, what one of them asks for, and what is good to know ----
+  let seen = 0; // the week that is shown
+  let body = store.get('wk-body-v1', {}); // what was typed in for the food estimate. It stays on this phone: it is in no log that is sent
+  const isLong = b => !!b.miles, longRun = w => ORDER.reduce((a, k) => Math.max(a, ...((w.days[k] || {}).blocks || []).map(b => b.miles || 0)), 0);
+  function drawInfo(i) {
+    seen = i; const W = SCHED.weeks || [{ days: plan.days }], far = Math.max(1, ...W.map(longRun)), named = new Set(W.flatMap(w => ORDER.flatMap(k => ((w.days[k] || {}).blocks || []).filter(isLong).map(b => b.name))));
+    const ran = new Set(log.filter(e => (e.blocks || []).some(b => named.has(b.name) && !b.skipped)).map(e => Plan.weekAt(SCHED, e.date)).filter(w => w.state === 'on').map(w => w.i));
+    const state = j => (ran.has(j) ? 'done' : j === plan.i && plan.state === 'on' ? 'open' : j < plan.i || plan.state === 'after' ? 'miss' : 'next');
+    infoEl.innerHTML = `<div class="band"><div class="weeks"><div class="sel" aria-hidden="true"></div><div class="cols">${W.map((w, j) => { const m = longRun(w);
+      return `<button class="col wk" data-act="wk" data-i="${j}" aria-label="Week ${j + 1}, ${m ? 'longest run ' + miles(m) : 'no long run'}"><span class="wd">${m || ''}</span><span class="stk">${m ? `<i class="${state(j)}" style="height:${(m / far * 100).toFixed(1)}%"></i>` : '<i class="dash"></i>'}</span><span class="sh">${j + 1}</span></button>`; }).join('')}</div></div></div>
+      <div class="sheet"><div class="in"><div id="wk"></div>
+      <h2 class="part">Your numbers</h2><p class="last">For the food estimate, kept on this phone only.</p>
+      <div class="body">${[['lb', 'Weight', 'lb'], ['ft', 'Height', 'ft'], ['in', '', 'in'], ['age', 'Age', 'years']].map(([k, label, u]) => `<label class="${k}">${label ? `<b>${label}</b>` : ''}<span><input data-body="${k}" inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="5" aria-label="${{ lb: 'Weight in pounds', ft: 'Height, feet', in: 'Height, inches', age: 'Age in years' }[k]}" value="${esc(body[k])}">${u}</span></label>`).join('')}
+      ${[['sex', 'Sex', [['male', 'Male'], ['female', 'Female']]], ['day', 'Most of the day', [['sitting', 'Sitting'], ['feet', 'On your feet']]]].map(([k, label, two]) => `<div class="two"><b>${label}</b><span>${two.map(([v, t]) => `<button data-act="body" data-k="${k}" data-v="${v}">${t}</button>`).join('')}</span></div>`).join('')}</div>
+      ${(SCHED.info || []).map(x => `<h2 class="part">${esc(x.title)}</h2>${x.lines.map(l => `<p class="say">${esc(l)}</p>`).join('')}`).join('')}</div></div>`;
+    fed = drawWk();
+  }
+  // A number was typed or picked: the food above it changes, the thumb's place on the page does not. `end`: the numbers
+  // are complete for the first time, so the page goes up to what they come to.
+  let fed = false;
+  function drawBody(end) {
+    store.set('wk-body-v1', body); const h = $('#wk').offsetHeight, shown = drawWk(); infoEl.scrollTop += $('#wk').offsetHeight - h;
+    if (!end) return;
+    if (shown && !fed) infoEl.scrollTo({ top: $('#food').offsetTop - 24, behavior: still.matches ? 'auto' : 'smooth' });
+    fed = shown;
+  }
+  // the part that goes with the week that is shown
+  function drawWk() {
+    const W = SCHED.weeks || [{ days: plan.days }], w = W[seen], dates = weekDates(SCHED.weeks && seen ? ymd(new Date(noon(SCHED.start).getTime() + seen * 6048e5)) : SCHED.start);
+    const d = s => { const x = noon(s); return [MONTHS[x.getMonth()].slice(0, 3), x.getDate()]; }, [m1, d1] = d(dates[0]), [m2, d2] = d(dates[6]);
+    const all = ORDER.reduce((a, k) => a + ((w.days[k] || {}).min || 0), 0), f = Plan.food({ ...body, inches: (num(body.ft) || 0) * 12 + (num(body.in) || 0), lb: num(body.lb), age: num(body.age), day: body.day || 'sitting' }, w.days), n = x => x.toLocaleString('en-US');
+    $('#wk').innerHTML = `<h1 class="title">Week ${seen + 1} of ${W.length}</h1><p class="sub"><span>${m1} ${d1} to ${m1 === m2 ? '' : m2 + ' '}${d2}</span><span>${hours(all)}</span></p>${w.note ? `<p class="say">${esc(w.note)}</p>` : ''}
+      <ol class="days">${ORDER.map(k => { const x = w.days[k] || {}, long = (x.blocks || []).find(isLong); return `<li class="ln"><span class="w">${WD[k].slice(0, 3)}</span><b class="n">${esc(x.name || 'Rest')}${long ? `, ${miles(long.miles)}` : ''}</b><span class="d">${x.min ? hours(x.min) : ''}</span></li>`; }).join('')}</ol>
+      <h2 class="part" id="food">Food this week</h2>${f ? `<p class="kcal"><b>${n(f.day)}</b> calories a day</p>
+      <ol class="days"><li class="ln"><b class="n">The whole week</b><span class="d">${n(f.week)}</span></li><li class="ln"><b class="n">Used by the workouts</b><span class="d">${n(f.work)}</span></li>${f.work ? `<li class="ln"><b class="n">Most on ${WD[f.top.key]}</b><span class="d">${n(f.top.kcal)}</span></li>` : ''}<li class="ln"><b class="n">Protein a day</b><span class="d">${f.protein[0]} to ${f.protein[1]} g</span></li></ol>
+      <p class="say">An estimate, and it can be a few hundred off. It counts your body at rest, an ordinary day, this week's workouts and ${Plan.EXTRA} extra a day to build muscle.</p><p class="say">Weigh yourself once a week. Losing two weeks in a row? Eat 200 more a day. Gaining more than a pound a week? Eat 200 less.</p>`
+      : '<p class="say">Fill in your numbers below, and the calories this week takes show up here.</p>'}`;
+    infoEl.querySelectorAll('.wk').forEach((b, j) => b.setAttribute('aria-pressed', String(j === seen)));
+    infoEl.querySelectorAll('.two button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.k === 'day' ? body.day || 'sitting' : body[b.dataset.k]) === b.dataset.v)));
+    $('#earlier').disabled = !seen; $('#later').disabled = seen === W.length - 1;
+    return !!f;
+  }
+  const spot = i => infoEl.querySelector('.cols').clientWidth / infoEl.querySelectorAll('.wk').length * i;
+  function fitInfo() { const x = infoEl.querySelector('.sel'); x.style.width = spot(1) + 'px'; x.style.transform = `translateX(${spot(seen)}px)`; }
+  function showWk(i) {
+    const n = infoEl.querySelectorAll('.wk').length, to = clamp(i, 0, n - 1), dir = to > seen ? 1 : -1; if (to === seen) return;
+    const x = infoEl.querySelector('.sel'), from = shift(x).m41; seen = to; drawWk(); fitInfo(); if (still.matches) return;
+    x.getAnimations().forEach(a => a.cancel()); play(x, [{ transform: `translateX(${from}px)` }, { transform: `translateX(${spot(to)}px)` }], { duration: 420, easing: GLIDE });
+    play($('#wk'), [{ transform: `translateX(${dir * 28}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: OUT });
+  }
+
+  // ---- other ways to do an exercise: a slip of paper out of the bar ----
+  let slip = null, under = ''; // what is on it, and the keys it covers
+  function openAlt(names) {
+    const list = names.map(n => [n.replace(/, (left|right)$/, ''), otherWays(n)]).filter(([n, w], i, a) => w && a.findIndex(x => x[0] === n) === i); if (!list.length || slip) return;
+    slip = $('#alt'); under = view === 'run' ? 'run' : 'home';
+    const bar = keys.offsetHeight, h = $('.ks.on').offsetHeight;
+    slip.innerHTML = `<div class="veil" data-act="shut"></div><section class="slip" role="dialog" aria-label="Other ways"><div class="in">${list.map(([n, w]) => `<h2 class="part">${esc(n)}</h2><dl>${w.map(([when, what]) => `<dt>${esc(when)}</dt><dd>${esc(what)}</dd>`).join('')}</dl>`).join('')}</div></section>`;
+    slip.style.bottom = bar + 'px'; $('#k-alt button').style.height = h + 'px'; slip.hidden = false; showKeys('alt');
+    { const p = slip.lastChild; p.classList.toggle('long', p.scrollHeight > p.clientHeight + 1); }
+    if (still.matches) return;
+    play(slip.firstChild, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+    play(slip.lastChild, [{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 420, easing: GLIDE });
+  }
+  function closeAlt(at = 0, now) { // at: how far it was pulled down already
+    if (!slip) return; const el = slip; slip = null; showKeys(under);
+    if (still.matches || now) { el.hidden = true; return; }
+    play(el.firstChild, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
+    play(el.lastChild, [{ transform: `translateY(${at}px)` }, { transform: 'translateY(101%)' }], { duration: 260, easing: GLIDE, fill: 'forwards' }).onfinish = () => { if (slip !== el) el.hidden = true; };
+  }
+  let tug = null; // pulled down by the finger
+  $('#alt').addEventListener('pointerdown', e => { const p = e.target.closest('.slip'); tug = slip && p && e.isPrimary && !p.matches('.long') ? { p, y: e.clientY, d: 0 } : null; });
+  $('#alt').addEventListener('pointermove', e => { if (!tug || !e.isPrimary) return; tug.d = Math.max(0, e.clientY - tug.y); tug.p.style.transform = `translateY(${tug.d}px)`; });
+  const let_go = () => { const t = tug; tug = null; if (!t || !t.d) return; t.p.style.transform = ''; if (t.d > 70 && slip) closeAlt(t.d); else if (!still.matches) play(t.p, [{ transform: `translateY(${t.d}px)` }, { transform: 'none' }], { duration: 260, easing: OUT }); };
+  $('#alt').addEventListener('pointerup', let_go); $('#alt').addEventListener('pointercancel', let_go);
 
   // When a key under the thumb last changed its meaning: a second tap right after it was meant for what it said before.
   let turned = -1e9;
   const tooSoon = () => performance.now() - turned < 320;
-  function showKeys(name) { turned = performance.now(); for (const k of ['home', 'log', 'run']) $('#k-' + k).classList.toggle('on', k === name); }
+  function showKeys(name) { turned = performance.now(); for (const k of ['home', 'log', 'info', 'alt', 'run']) $('#k-' + k).classList.toggle('on', k === name); }
 
   let quiet = 0;
   function say(text) {
@@ -369,7 +464,7 @@
       if (w == null) { const l = last.get(st.name); if (l && l.b.sets && l.b.sets.length) w = l.b.sets[0].w; }
       run.cur.w = w == null ? 0 : w;
     }
-    if (st.fields.includes('reps')) run.cur.r = st.reps != null ? st.reps : 0;
+    if (st.fields.includes('reps')) run.cur.r = st.max ? Plan.best(log, st.name) || '' : st.reps != null ? st.reps : 0; // (no best set yet: nothing to start from)
     if (st.fields.includes('distance')) run.cur.dist = '';
   }
 
@@ -391,10 +486,10 @@
     if (f.includes('weight')) mid += `<div class="step">${side('w', 5)}${val('w', `Weight in ${unit()}`, unit())}${side('w', 5, 1)}</div>`;
     if (f.includes('reps')) mid += `<div class="step">${side('r', 1)}${val('r', 'Reps', 'reps')}${side('r', 1, 1)}</div>`;
     if (f.includes('distance')) mid += `<div class="step dist"><span class="lb">Distance</span>${val('dist', `Distance in ${dunit()}`, dunit())}</div>`;
-    return `<div class="in"><h2 class="name"${id('name')}>${esc(rest ? 'Rest' : st.name)}</h2>${r.a.length > 1 ? bars(r, r.end, mark) : ''}
+    return `<div class="in"><h2 class="name"${id('name')}>${rest ? esc(st.label || 'Rest') : !otherWays(st.name) ? esc(st.name) : esc(st.name).replace(/\S+$/, w => `<span class="whole">${w}`) + (copy ? `<span class="swap">${SWAP}</span>` : `<button class="swap" data-act="alt" data-name="${esc(st.name)}" aria-label="Other ways to do it">${SWAP}</button>`) + '</span>'}</h2>${r.a.length > 1 ? bars(r, r.end, mark) : ''}
       <p class="sub"><span${id('sub')}>${esc(rest ? (nx ? `Next: ${nx.name}` : '') : subOf(st) + told)}</span><span>${small ? clock('') : ''}</span></p>
       ${l ? `<p class="last"${id('last')}>${esc(l)}</p>` : ''}<div class="mid${big && f.length ? ' both' : ''}">${mid}</div>
-      <p class="then"${id('next')}>${rest ? '' : later ? `Next: <b>${later.kind === 'rest' ? 'Rest ' + fmt(later.secs) : esc(later.name)}</b>` : 'Last one'}</p></div>`;
+      <p class="then"${id('next')}>${rest ? '' : later ? `Next: <b>${later.kind === 'rest' ? `${esc(later.label || 'Rest')} ${fmt(later.secs)}` : esc(later.name)}</b>` : 'Last one'}</p></div>`;
   }
   let digs = [], drawn = -1; // the two clocks on the stage, and the step they belong to
   function drawFaces() {
@@ -416,7 +511,7 @@
     $('#who').textContent = `${run.name}, ${b + 1} of ${n}`;
     runEl.dataset.kind = st.kind;
     $('#prev').disabled = !run.i; $('#plus').disabled = st.secs == null; $('#skip').disabled = rest;
-    $('#main').textContent = rest ? 'Skip rest' : 'Done';
+    $('#main').textContent = rest ? 'Skip ' + (st.label || 'rest').toLowerCase() : 'Done';
     drawPause();
   }
   function drawPause() {
@@ -506,14 +601,14 @@
   }
 
   function startRun(key) {
-    const day = dayOf(key), steps = flatten(day); if (!steps.length) return;
+    const d = dayOf(key), day = d.extra || d, steps = flatten(day); if (!steps.length) return;
     run = { date: ymd(new Date()), day: key, name: day.name, blocks: day.blocks.map(b => b.name), steps, i: 0, t0: now(), s0: now(), paused: 0, extra: 0, res: [], cur: {} };
     enterStep(); saveRun(); initAudio(); keepAwake(true); neg.innerHTML = '';
     cover(() => { openRun(); flow(560, true); });
   }
   function openRun() {
-    view = app.dataset.view = 'run'; home.hidden = logEl.hidden = true; runEl.hidden = false; keepAwake(true);
-    showKeys('run'); disarm(); measure(); drawHead(); drawFaces(); tick();
+    view = app.dataset.view = 'run'; home.hidden = logEl.hidden = infoEl.hidden = true; runEl.hidden = false; keepAwake(true);
+    showKeys(slip ? 'alt' : 'run'); disarm(); measure(); drawHead(); drawFaces(); tick();
   }
 
   function advance(skip, itself) {
@@ -524,6 +619,7 @@
       if (run.cur.r != null) r.r = num(run.cur.r);
       if (run.cur.dist != null && run.cur.dist !== '') r.dist = num(run.cur.dist);
     }
+    if (st.max && r.r) run.steps.forEach((s, j) => { if (j > run.i && s.of === st.name) s.reps = Plan.share(r.r, s.share); }); // a new best set counts from the next set on
     run.res[run.i] = r; run.i++;
     if (run.i >= run.steps.length) { run.i--; return finish(true, now() - over * 1000); }
     run.s0 = now(); run.paused = 0; run.extra = 0;
@@ -547,6 +643,7 @@
   }
 
   function finish(done, at = now()) {
+    closeAlt(0, true);
     const blocks = run.blocks.map((name, bi) => {
       const work = []; run.steps.forEach((st, j) => { if (st.b === bi && st.kind === 'work' && run.res[j]) work.push({ st, r: run.res[j] }); });
       const out = { name, secs: work.reduce((a, x) => a + (x.r.skip ? 0 : x.r.took), 0), skipped: !work.length || work.every(x => x.r.skip) };
@@ -615,7 +712,7 @@
   document.addEventListener('pointerdown', ev => {
     release(); held = null;
     const typed = document.activeElement; // an iPhone's number pad has no key that closes it: a tap next to the number does
-    if (typed && typed.matches('.val input') && !ev.target.closest('.val, button')) typed.blur();
+    if (typed && typed.matches('input') && !ev.target.closest('.val, label, button')) typed.blur();
     const el = ev.target.closest('.pm[data-act]'); if (!el || !run || ev.button) return;
     let n = 0; const again = () => { if (!run || !el.isConnected) return; held = el; bump(el); hold = setTimeout(again, ++n > 12 ? 45 : 95); };
     hold = setTimeout(again, 420);
@@ -628,12 +725,17 @@
     if (run && view === 'run') { initAudio(); keepAwake(true); } // a phone gives a beep and a screen that stays on only to a tap
   });
   function press(act, el) {
-    if (act === 'day') { if (performance.now() - dropped > 300) goTo(ORDER.indexOf(el.dataset.day)); }
+    if (slip) { if (act === 'shut' && !tooSoon()) closeAlt(); }
+    else if (act === 'alt') openAlt(el.dataset.name ? [el.dataset.name] : (b => (b.items || [b]).map(x => x.name))(week[ORDER.indexOf(el.dataset.day)].what.blocks[+el.dataset.b]));
+    else if (act === 'day') { if (performance.now() - dropped > 300) goTo(ORDER.indexOf(el.dataset.day)); }
+    else if (act === 'wk') showWk(+el.dataset.i);
+    else if (act === 'earlier' || act === 'later') { if (view === 'info') showWk(seen + (act === 'later' ? 1 : -1)); }
+    else if (act === 'body') { body[el.dataset.k] = el.dataset.v; drawBody(true); }
     else if (view !== 'run') {
       if (tooSoon()) return;
       if (act === 'start') startRun(week[cur].key);
-      else if (act === 'log') openLog();
-      else if (act === 'week') closeLog();
+      else if (act === 'log' || act === 'info') openPage(act);
+      else if (act === 'week') closePage();
       else if (act === 'copy') copyLog();
       else if (act === 'save') saveLog();
     } else if (!run) return;
@@ -649,8 +751,10 @@
   // a number is typed into a field nobody sees; the big digits show it, on ink while it is being typed
   document.addEventListener('focusin', ev => { const k = ev.target.dataset && ev.target.dataset.k; if (k && ev.target.matches('input')) { ev.target.value = ''; ev.target.parentElement.classList.add('typing'); } });
   document.addEventListener('focusout', ev => { const k = ev.target.dataset && ev.target.dataset.k; if (k && ev.target.matches('input')) { ev.target.parentElement.classList.remove('typing'); if (run) showNum(k); } });
+  document.addEventListener('input', ev => { const k = ev.target.dataset && ev.target.dataset.body; if (k) { body[k] = ev.target.value.replace(',', '.').trim(); drawBody(); } });
+  document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.body) drawBody(true); });
   document.addEventListener('input', ev => { const k = ev.target.dataset && ev.target.dataset.k; if (k && run && drawn === run.i) { run.cur[k] = ev.target.value.replace(',', '.'); saveRun(); showNum(k); } });
-  document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches('input')) ev.target.blur(); });
+  document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches('input')) ev.target.blur(); if (ev.key === 'Escape') closeAlt(); });
 
   // an iPhone moves the whole screen up for its keyboard, and does not always bring it back
   if (window.visualViewport) visualViewport.addEventListener('resize', () => {
@@ -659,13 +763,13 @@
   });
 
   let sized = 0;
-  window.addEventListener('resize', () => { cancelAnimationFrame(sized); sized = requestAnimationFrame(() => { if (view === 'run' && run) { measure(); flow(0); } else if (view === 'home') fitWeek(); }); });
+  window.addEventListener('resize', () => { cancelAnimationFrame(sized); sized = requestAnimationFrame(() => { if (view === 'run' && run) { measure(); flow(0); } else if (view === 'home') fitWeek(); else if (view === 'info') fitInfo(); }); });
 
   // The phone keeps the app in the background for days: coming back must show the right day and the newest schedule.
   document.addEventListener('visibilitychange', async () => {
     if (document.hidden) return;
     if (run) { if (view === 'run') { keepAwake(true); tick(); if (run) flow(0); } return; }
-    if (SCHED && built !== ymd(new Date())) { drawWeek(); if (view === 'log') drawLog(); }
+    if (SCHED && built !== ymd(new Date())) { closeAlt(0, true); drawWeek(); redraw(); }
     if (await loadSchedule()) renew();
   });
 
@@ -673,7 +777,7 @@
   async function loadSchedule(first) { // true when it brought something new
     try {
       const r = await (first || fetch('schedule.json', { cache: 'no-cache' })); if (!r || !r.ok) return false;
-      const s = await r.json(); if (!s || !s.days || JSON.stringify(s) === JSON.stringify(SCHED)) return false;
+      const s = await r.json(); if (!s || !(s.days || s.weeks) || JSON.stringify(s) === JSON.stringify(SCHED)) return false;
       SCHED = s; store.set('wk-sched', s); return true;
     } catch (e) { return false; }
   }
@@ -697,13 +801,14 @@
     openRun();
     if (run && !run.paused) pause(); else if (run) flow(0);
   }
-  function renew() { if (!built) begin(); else if (!run) drawWeek(built === ymd(new Date()) ? cur : null); }
+  function redraw() { if (view === 'log') drawLog(); if (view === 'info' && !infoEl.contains(document.activeElement)) { drawInfo(plan.i); fitInfo(); } }
+  function renew() { if (!built) begin(); else if (!run) { closeAlt(0, true); drawWeek(built === ymd(new Date()) ? cur : null); redraw(); } }
   async function boot() {
     readLog();
     if ($('#top').offsetHeight) document.documentElement.classList.add('old');
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     if (run && (!run.steps || !run.steps[run.i])) { run = null; saveRun(); }
-    if (SCHED && SCHED.days) begin(); // at once, from the last schedule: the new one follows if there is one
+    if (SCHED && (SCHED.days || SCHED.weeks)) begin(); // at once, from the last schedule: the new one follows if there is one
     if (await loadSchedule(window.early)) renew();
     if (!built) pager.innerHTML = '<div class="page on"><div class="leaf"><div class="in"><h1 class="title">Workout</h1><p class="note">The schedule could not be loaded. Open the app once with a connection.</p></div></div></div>';
     keepUp();

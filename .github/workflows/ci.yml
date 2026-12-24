@@ -16,10 +16,11 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-save playwright@1.63.0
       - run: npx playwright install --with-deps chromium
+      - run: node --test tests/plan.test.cjs
       - run: node tests/run.mjs
       - run: |
           mkdir _site
-          cp -r index.html workout.js nozoom.js workout.css sw.js schedule.json manifest.webmanifest icon.svg icon-180.png icon-512.png fonts _site/
+          cp -r index.html workout.js plan.js nozoom.js workout.css sw.js schedule.json manifest.webmanifest icon.svg icon-180.png icon-512.png fonts _site/
           # What the first version's page asks for, under its old names: a phone that still has that page may open it once
           # more while it moves over (README.md, "first/").
           cp first/app.js first/style.css _site/ && cp first/oxanium.woff2 _site/fonts/

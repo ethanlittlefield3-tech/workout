@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "name": "Sample schedule",
+  "unit": "lb",
+  "days": {
+    "mon": { "name": "Push day", "blocks": [
+      { "type": "timed", "name": "Warm-up", "seconds": 300 },
+      { "type": "sets", "name": "Bench press", "sets": 4, "reps": 8, "rest": 90, "log": ["weight", "reps"] },
+      { "type": "sets", "name": "Overhead press", "sets": 3, "reps": 10, "rest": 60, "log": ["weight", "reps"] },
+      { "type": "circuit", "name": "Circuit", "rounds": 3, "rest": 60, "items": [
+        { "name": "Push-ups", "seconds": 45 },
+        { "name": "Plank", "seconds": 45 }
+      ] },
+      { "type": "timed", "name": "Stretch", "seconds": 300 }
+    ] },
+    "tue": { "name": "Easy run", "blocks": [
+      { "type": "timed", "name": "Warm-up walk", "seconds": 180 },
+      { "type": "stopwatch", "name": "Easy run", "log": ["distance"] },
+      { "type": "timed", "name": "Stretch", "seconds": 300 }
+    ] },
+    "wed": { "name": "Rest", "rest": true },
+    "thu": { "name": "Pull day", "blocks": [
+      { "type": "timed", "name": "Warm-up", "seconds": 300 },
+      { "type": "sets", "name": "Pull-ups", "sets": 4, "reps": 6, "rest": 90, "log": ["reps"] },
+      { "type": "sets", "name": "Barbell row", "sets": 3, "reps": 10, "rest": 60, "log": ["weight", "reps"] },
+      { "type": "intervals", "name": "Dead hang", "rounds": 3, "work": 30, "rest": 30 },
+      { "type": "timed", "name": "Stretch", "seconds": 300 }
+    ] },
+    "fri": { "name": "Legs", "blocks": [
+      { "type": "timed", "name": "Warm-up", "seconds": 300 },
+      { "type": "sets", "name": "Squat", "sets": 4, "reps": 8, "rest": 120, "log": ["weight", "reps"] },
+      { "type": "sets", "name": "Lunge", "sets": 3, "reps": 12, "rest": 60, "log": ["weight", "reps"] },
+      { "type": "timed", "name": "Wall sit", "seconds": 60 },
+      { "type": "timed", "name": "Stretch", "seconds": 300 }
+    ] },
+    "sat": { "name": "Long walk", "blocks": [
+      { "type": "stopwatch", "name": "Walk", "log": ["distance"] }
+    ] },
+    "sun": { "name": "Rest", "rest": true }
+  }
+}

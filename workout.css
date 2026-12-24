@@ -65,7 +65,7 @@ main { position: absolute; inset: 0 0 calc(var(--key) + var(--sab)); display: fl
 #pager { flex: 1; min-height: 0; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior: contain; scrollbar-width: none; }
 .page { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
 .leaf { height: 100%; overflow: hidden auto; overscroll-behavior-y: contain; scrollbar-width: none; background: var(--paper); }
-#pager::-webkit-scrollbar, .leaf::-webkit-scrollbar, #log::-webkit-scrollbar { display: none; }
+#pager::-webkit-scrollbar, .leaf::-webkit-scrollbar, #log::-webkit-scrollbar, #info::-webkit-scrollbar, .slip::-webkit-scrollbar { display: none; }
 .in { max-width: 480px; margin: 0 auto; padding: 24px var(--side) 28px; }
 .title { font-size: 34px; line-height: 38px; font-weight: 600; letter-spacing: -.025em; text-wrap: balance; }
 .sub { display: flex; justify-content: space-between; gap: 16px; margin-top: 5px; color: var(--gray); }
@@ -78,9 +78,62 @@ main { position: absolute; inset: 0 0 calc(var(--key) + var(--sab)); display: fl
 .plan { margin-top: 30px; }
 .note { margin-top: 28px; color: var(--gray); }
 
+.part { margin-top: 38px; font-size: 24px; line-height: 28px; font-weight: 600; letter-spacing: -.02em; }
+.part + .blocks, .part + .sub + .blocks { margin-top: 22px; }
+/* the icon beside an exercise: other ways to do it. 44 px for the thumb, no room of its own in the row */
+.nm { min-width: 0; }
+.swap { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -11px -10px -11px -4px; vertical-align: top; color: var(--gray); }
+.swap svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.swap:active { color: var(--ink); }
+.face .name .swap { margin: -10px -12px -10px 0; vertical-align: middle; }
+.face .name .swap svg { width: 24px; height: 24px; }
+
+.whole { white-space: nowrap; }
+
+#info { overflow-anchor: none; } /* (the script keeps the place: iPhones do not) */
+/* ---- the plan: a bar for every week's longest run, and the week that is chosen ---- */
+.weeks { position: relative; height: 124px; max-width: 480px; margin: 0 auto; touch-action: pan-y; }
+.weeks .cols { position: relative; }
+.wk { padding: 9px 0; }
+.wk .stk { height: 0; }
+.wk .stk i:not(.dash) { width: 14px; min-height: 4px; border-radius: 2.5px; }
+.wk .sh { font-variant-numeric: tabular-nums; }
+.wk[aria-pressed=true] { --ink: var(--page); --gray: var(--page); --pale: var(--page-pale); }
+.wk[aria-pressed=true] span { font-weight: 600; }
+.weeks .sel { border-radius: 9px; }
+.say { margin-top: 12px; text-wrap: pretty; }
+.sub + .say { margin-top: 18px; }
+.days { margin-top: 18px; display: flex; flex-direction: column; gap: 9px; }
+.days .n { flex: 1; min-width: 0; }
+.days .w { flex: none; width: 34px; color: var(--gray); }
+.days .ln { gap: 12px; }
+.kcal { margin-top: 12px; font-size: 20px; color: var(--gray); }
+.kcal b { font-size: 56px; line-height: 60px; font-weight: 600; letter-spacing: -.045em; color: var(--ink); margin-right: 4px; font-variant-numeric: tabular-nums; }
+.body { margin-top: 14px; display: grid; grid-template-columns: 1fr auto; }
+.body label, .two { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; grid-column: 1 / -1; border-top: 1.5px solid var(--faint); }
+.body .ft { grid-column: 1; } .body .in { grid-column: 2; max-width: none; margin: 0; padding: 0 0 0 14px; }
+.body > :last-child { border-bottom: 1.5px solid var(--faint); }
+.body label span { color: var(--gray); }
+.body input { width: 62px; height: 40px; margin-right: 7px; padding: 0 8px; font: inherit; font-size: 20px; font-weight: 600; text-align: right; color: var(--ink); background: var(--well); border: 0; border-radius: 9px; -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text; font-variant-numeric: tabular-nums; }
+.body input:focus { background: var(--ink); color: var(--paper); }
+.two span { display: flex; gap: 18px; }
+.two button { white-space: nowrap; height: 44px; color: var(--gray); }
+.two button[aria-pressed=true] { color: var(--ink); font-weight: 600; box-shadow: inset 0 -10px 0 -8px var(--ink); }
+
+/* ---- other ways to do an exercise: a slip of paper out of the bar ---- */
+#alt { position: absolute; z-index: 3; inset: 0; overflow: hidden; }
+.veil { position: absolute; inset: 0; background: var(--paper); opacity: .8; }
+.slip { position: absolute; inset: auto 0 0; max-height: 86%; overflow: hidden auto; overscroll-behavior: contain; touch-action: none; background: var(--well); scrollbar-width: none; }
+.slip.long { touch-action: pan-y; } /* (more than fits: a pull scrolls it, and does not put it away) */
+.slip .in { padding: 26px var(--side) 30px; }
+.slip .part:first-child { margin-top: 0; }
+.slip dt { margin-top: 16px; color: var(--gray); }
+.slip dd { margin: 2px 0 0; font-size: 19px; line-height: 25px; text-wrap: pretty; }
+
 /* ---- the log: the strip opens out into the month ---- */
-#log { display: block; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: linear-gradient(var(--well) 50%, var(--paper) 0); }
+#log, #info { display: block; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; background: linear-gradient(var(--well) 50%, var(--paper) 0); }
 #log .band { padding: calc(var(--sat) + 6px) 16px 18px; }
+#info .band { padding: calc(var(--sat) + 6px) 16px 14px; }
 .cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px 0; max-width: 480px; margin: 0 auto; padding-top: 9px; }
 .cal div { height: 36px; margin: 0 3px; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-size: 16px; color: var(--gray); font-variant-numeric: tabular-nums; }
 .cal .wd { height: 16px; margin: 0 0 5px; font-size: 13px; line-height: 16px; }
@@ -154,8 +207,9 @@ main { position: absolute; inset: 0 0 calc(var(--key) + var(--sab)); display: fl
 .ks .main { flex: 1; font-size: 26px; font-weight: 600; letter-spacing: -.02em; }
 .ks .main.again { font-size: 17px; font-weight: 500; letter-spacing: 0; }
 .ks .side { flex: none; width: 112px; margin-left: auto; }
+#k-home .side { width: 88px; margin-left: 0; } #k-home .side[data-act=info] { margin-left: auto; }
 .ks button + button::after { content: ''; position: absolute; left: 0; top: 18px; bottom: 18px; width: 1px; background: var(--on); opacity: .2; }
-#start[hidden] + .side::after { display: none; }
+#start[hidden] + .side::after, [hidden] + .side::after { display: none; }
 #k-run { display: block; }
 .four { display: flex; border: solid #EDF2DA33; border-width: 1px 0; }
 .four button { height: var(--four); font-size: 16px; }

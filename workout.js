@@ -1,7 +1,8 @@
 // Workout: a schedule, a timer and a log. One person, one phone.
 // The schedule is schedule.json (changed only by a push). The log lives in this
-// browser (wk-log-v1). A session in progress is saved on every change (wk-run-v1),
-// so closing the app mid-session loses nothing.
+// browser (wk-log-v1), and once the owner has pasted the address in, also in a
+// private place where the widget meets it (sync.js). A session in progress is
+// saved on every change (wk-run-v1), so closing the app mid-session loses nothing.
 // Everything that moves is ink (style.css): the state changes at the tap, the picture follows, and only transform and
 // opacity are ever animated, so the phone can draw it without this script.
 (function () {
@@ -39,9 +40,10 @@
   let run = store.get('wk-run-v1', null);
   let view = 'home', built = '', busy = 0; // busy: ink is over everything, a tap would land on what is no longer there
   let audio = null, lock = null;
+  let marks = store.get('wk-marks-v1', []); // the days that were marked done on the widget, by their date in the plan
   if (!Array.isArray(log)) log = [];
 
-  const Plan = window.Plan;
+  const Plan = window.Plan, Sync = window.Sync;
   let plan = null; // where today is in the plan (Plan.weekAt)
   const unit = () => (SCHED && SCHED.unit) || 'lb';
   const dunit = () => (SCHED && SCHED.distanceUnit) || 'mi';
@@ -157,23 +159,24 @@
   // ---- the week ----
   let cur = 0, week = [], cols = [], pages = [], leaves = [], sel = null, flip = null, pw = 0, cw = 0;
 
-  function readWeek() {
-    const today = ymd(new Date()); plan = Plan.weekAt(SCHED, today);
-    const dates = weekDates(plan.state === 'before' ? SCHED.start : null), first = log.reduce((a, e) => (e.date < a ? e.date : a), '9');
-    week = ORDER.map((key, i) => {
-      const day = dayOf(key), what = day.extra || day, date = dates[i], when = date === today ? 0 : date < today ? -1 : 1;
-      const did = log.filter(e => e.date >= dates[0] && e.date <= dates[6] && (e.day || DAYS[noon(e.date).getDay()]) === key);
+  const earliest = dates => dates.reduce((a, d) => (d < a ? d : a), '9');
+  function weekNow() { // this week as the log and the widget's marks have it: where it is in the plan, and its days
+    const today = ymd(new Date()), at = Plan.weekAt(SCHED, today), dates = weekDates(at.state === 'before' ? SCHED.start : null), first = earliest([...log.map(e => e.date), ...marks]);
+    return [at, ORDER.map((key, i) => {
+      const day = dayOf(key, at.days), what = day.extra || day, date = dates[i], when = date === today ? 0 : date < today ? -1 : 1;
+      const did = log.filter(e => Sync.planned(e) === date), marked = !day.extra && marks.includes(date);
       // a block is done when any session of this day, this week, has it (a session from before the schedule was changed
-      // counts for the whole day); no day before the first one ever logged counts as missed
+      // counts for the whole day); no day before the first one ever trained counts as missed
       const same = did.filter(e => e.name === what.name), old = did.length && !same.length && !day.extra, steps = flatten(what);
       const left = day.extra ? 'next' : !when ? 'open' : when < 0 && date >= first ? 'miss' : 'next', rows = what.blocks.map((b, j) => row(steps, j));
-      const part = what.blocks.map((b, j) => (old ? Infinity : Math.max(0, ...same.map(e => { // of the fullest of these sessions
+      const own = what.blocks.map((b, j) => (old ? Infinity : Math.max(0, ...same.map(e => { // of the fullest of these sessions
         const x = (e.blocks || [])[j], y = x && x.name === b.name ? x : (e.blocks || []).find(z => z.name === b.name);
         return y && !y.skipped ? doneIn(rows[j], { ...y, whole: e.done }) : 0;
-      }))));
-      return { key, day, what, date, when, did: did[0], left, rows, part, state: part.map(n => (n ? 'done' : left)), steps };
-    });
+      })))), part = marked ? own.map(() => Infinity) : own; // `own`: by the log alone, which is what the widget is told
+      return { key, day, what, date, when, did: did[0], marked, full: same.some(e => e.done), left, rows, own, part, state: part.map(n => (n ? 'done' : left)), steps };
+    })];
   }
+  function readWeek() { [plan, week] = weekNow(); }
   function dayLabel(d) {
     const n = d.day.blocks.length, done = d.state.filter(s => s === 'done').length;
     return `${WD[d.key]}${d.when ? '' : ', today'}: ${n ? `${d.day.name}, ${count(n, 'block')}, ${done === n ? 'done' : done ? done + ' done' : d.state[0] === 'miss' ? 'missed' : d.when > 0 ? 'to come' : 'still open'}` : `rest${d.day.extra ? ', with a stretch if you want it' : ''}`}`;
@@ -209,7 +212,7 @@
     }).join('') + '</ol>';
     if (!n) return h + `<p class="sub"><span>${soon(i)}</span><span>${dateText(d)}</span></p>`
       + (d.day.extra ? `<h2 class="part">${esc(d.what.name)}</h2><p class="sub"><span>${e ? `Done, ${e.mins} min` : `If you want it, ${estimate(d.steps)}`}</span></p>${list()}` : '') + foot;
-    const sub = e ? `${e.done ? 'Done' : 'Ended early'}${e.date === d.date ? '' : ' ' + WD[DAYS[noon(e.date).getDay()]]}, ${e.mins} min` : `${count(n, 'block')}, ${lasts(d.day, d.steps)}`;
+    const sub = e ? `${e.done || d.marked ? 'Done' : 'Ended early'}${e.date === d.date ? '' : ' ' + WD[DAYS[noon(e.date).getDay()]]}, ${e.mins} min` : d.marked ? 'Done on the widget' : `${count(n, 'block')}, ${lasts(d.day, d.steps)}`;
     return h + `<p class="sub"><span>${esc(sub)}</span><span>${dateText(d)}</span></p>` + list() + foot;
   }
 
@@ -230,7 +233,7 @@
   function mark() {
     cols.forEach((c, j) => c.setAttribute('aria-pressed', String(j === cur)));
     pages.forEach((p, j) => { p.classList.toggle('on', j === cur); p.setAttribute('aria-hidden', String(j !== cur)); });
-    const d = week[cur], b = $('#start'); b.hidden = !d.what.blocks.length; b.textContent = d.day.extra ? (d.did ? 'Stretch again' : 'Start the stretch') : d.did ? 'Start again' : 'Start'; b.classList.toggle('again', !!d.did || !!d.day.extra);
+    const d = week[cur], b = $('#start'), did = !!d.did || d.marked; b.hidden = !d.what.blocks.length; b.textContent = d.day.extra ? (did ? 'Stretch again' : 'Start the stretch') : did ? 'Start again' : 'Start'; b.classList.toggle('again', did || !!d.day.extra);
     $('#k-home [data-act=info]').hidden = !SCHED.info;
   }
   function choose(i) { if (i === cur) return; cur = i; mark(); }
@@ -291,20 +294,25 @@
     if (!e.done) bits.push('ended early');
     return bits.join(', ');
   }
+  // The days marked on the widget that have no session here: they count, but nobody knows more of them.
+  function onlyMarked() { const own = new Set(log.map(Sync.planned)); return marks.filter(d => !own.has(d)); }
+  const planOf = date => (Plan.weekAt(SCHED, date).days || {})[DAYS[noon(date).getDay()]] || {}; // what the plan has on a day
   function drawLog() {
-    const d = new Date(), y = d.getFullYear(), m = d.getMonth(), done = new Set(log.map(e => e.date));
-    const month = log.filter(e => e.date.startsWith(`${y}-${pad(m + 1)}`)), mins = month.reduce((a, e) => a + (e.mins || 0), 0);
+    const all = [...log, ...onlyMarked().map(date => ({ date, name: planOf(date).name || 'Workout', marked: true }))].sort((a, b) => (a.date < b.date) - (a.date > b.date));
+    const d = new Date(), y = d.getFullYear(), m = d.getMonth(), done = new Set(all.map(e => e.date));
+    const month = all.filter(e => e.date.startsWith(`${y}-${pad(m + 1)}`)), mins = month.reduce((a, e) => a + (e.mins || 0), 0);
     const lead = (new Date(y, m, 1).getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate(), marked = [];
     let cal = ORDER.map(k => `<div class="wd">${WD[k].slice(0, 3)}</div>`).join('') + '<div></div>'.repeat(lead);
     for (let i = 1; i <= n; i++) { const k = `${y}-${pad(m + 1)}-${pad(i)}`, on = done.has(k); if (on) marked.push(i); cal += `<div data-date="${k}" class="${on ? 'did' : ''}${i === d.getDate() ? ' today' : ''}">${i}</div>`; }
-    const shown = log.slice(0, 40), secs = e => (e.blocks || []).filter(b => !b.skipped && b.secs > 0), longest = Math.max(1, ...shown.map(e => secs(e).reduce((a, b) => a + b.secs, 0)));
+    const shown = all.slice(0, 40), secs = e => (e.blocks || []).filter(b => !b.skipped && b.secs > 0), longest = Math.max(1, ...shown.map(e => secs(e).reduce((a, b) => a + b.secs, 0)));
     logEl.innerHTML = `<div class="band"><div class="cal" role="img" aria-label="${esc(marked.length ? `Days trained in ${MONTHS[m]}: ${marked.join(', ')}` : `No day trained in ${MONTHS[m]} yet`)}">${cal}</div></div>
       <div class="sheet"><div class="in"><h1 class="title">${MONTHS[m]}</h1>
-      <p class="sub"><span>${log.length ? `${count(month.length, 'session')}${mins ? ', ' + (mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`) : ''}` : 'Nothing logged yet'}</span></p>
+      <p class="sub"><span>${all.length ? `${count(month.length, 'session')}${mins ? ', ' + (mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`) : ''}` : 'Nothing logged yet'}</span></p>
       <ol class="sessions">${shown.map(e => { const t = noon(e.date);
         return `<li class="session"><div class="ln"><b class="n">${esc(e.name)}</b><span class="d">${e.date.slice(0, 7) === ymd(d).slice(0, 7) ? WD[DAYS[t.getDay()]].slice(0, 3) : MONTHS[t.getMonth()].slice(0, 3)} ${t.getDate()}</span></div>
-        <div class="bars">${secs(e).map(b => `<i class="done" style="width:calc(${(b.secs / longest * 100).toFixed(2)}% - 3px)"></i>`).join('')}</div><p class="last">${esc(summary(e))}</p></li>`; }).join('')}</ol></div></div>`;
-    $('#copy').disabled = $('#save').disabled = !log.length;
+        ${e.marked ? '' : `<div class="bars">${secs(e).map(b => `<i class="done" style="width:calc(${(b.secs / longest * 100).toFixed(2)}% - 3px)"></i>`).join('')}</div>`}<p class="last">${esc(e.marked ? 'Done on the widget' : summary(e))}</p></li>`; }).join('')}</ol>
+      <h2 class="part">Sync with the widget</h2><div id="sync" class="body"></div></div></div>`;
+    $('#copy').disabled = $('#save').disabled = !all.length; drawSync();
   }
 
   // The strip opens out into the month, and folds back: the paper slides down off the calendar while the week, lying on
@@ -337,7 +345,7 @@
   const isLong = b => !!b.miles, longRun = w => ORDER.reduce((a, k) => Math.max(a, ...((w.days[k] || {}).blocks || []).map(b => b.miles || 0)), 0);
   function drawInfo(i) {
     seen = Math.max(0, i); const W = SCHED.weeks || [{ days: plan.days }], far = Math.max(1, ...W.map(longRun)), named = new Set(W.flatMap(w => ORDER.flatMap(k => ((w.days[k] || {}).blocks || []).filter(isLong).map(b => b.name))));
-    const ran = new Set(log.filter(e => (e.blocks || []).some(b => named.has(b.name) && !b.skipped)).map(e => Plan.weekAt(SCHED, e.date)).filter(w => w.state === 'on').map(w => w.i));
+    const ran = new Set([...log.filter(e => (e.blocks || []).some(b => named.has(b.name) && !b.skipped)).map(e => e.date), ...marks.filter(date => (planOf(date).blocks || []).some(isLong))].map(date => Plan.weekAt(SCHED, date)).filter(w => w.state === 'on').map(w => w.i));
     const state = j => (ran.has(j) ? 'done' : j === plan.i && plan.state === 'on' ? 'open' : j < plan.i || plan.state === 'after' ? 'miss' : 'next');
     infoEl.innerHTML = `<div class="band"><div class="weeks"><div class="sel" aria-hidden="true"></div><div class="cols">${W.map((w, j) => { const m = longRun(w);
       return `<button class="col wk" data-act="wk" data-i="${j}" aria-label="Week ${j + 1}, ${m ? 'longest run ' + miles(m) : 'no long run'}"><span class="wd">${m || ''}</span><span class="stk">${m ? `<i class="${state(j)}" style="height:${(m / far * 100).toFixed(1)}%"></i>` : '<i class="dash"></i>'}</span><span class="sh">${j + 1}</span></button>`; }).join('')}</div></div></div>
@@ -656,7 +664,7 @@
       mins: Math.max(1, Math.round((at - run.t0) / 60000)), done: !!done, blocks };
     const any = blocks.some(b => !b.skipped);
     if (any) { log.unshift(entry); store.set('wk-log-v1', log); readLog(); }
-    clearTimeout(timer); turn++; run = null; saveRun(); keepAwake(false); view = 'end';
+    clearTimeout(timer); turn++; run = null; saveRun(); keepAwake(false); view = 'end'; sync();
     if (done) beep(1320, 0.7);
     cover(() => {
       view = app.dataset.view = 'home'; runEl.hidden = true; home.hidden = false; base.innerHTML = neg.innerHTML = ''; showKeys('home');
@@ -675,7 +683,7 @@
 
   // ---- the log, out ----
   function exportText() {
-    return JSON.stringify({ app: 'workout', exported: new Date().toISOString(), schedule: SCHED.name || '', unit: unit(), distanceUnit: dunit(), sessions: log }, null, 1);
+    return JSON.stringify({ app: 'workout', exported: new Date().toISOString(), schedule: SCHED.name || '', unit: unit(), distanceUnit: dunit(), sessions: log, ...(onlyMarked().length ? { doneOnWidget: onlyMarked() } : {}) }, null, 1);
   }
   async function copyLog() {
     const text = exportText();
@@ -696,6 +704,46 @@
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' })); a.download = name;
       document.body.appendChild(a); a.click(); a.remove(); say('Log file saved.');
     } catch (e) { copyLog(); }
+  }
+
+  // ---- the widget ----
+  // A widget cannot look into this browser, nor this page into the widget: they meet in the owner's private place
+  // (sync.js). What was done here goes there, what was marked on the widget comes back. The address of the place is on
+  // this phone only, never in a log that goes out; the log here stays the one that counts, with a signal or without.
+  let shared = store.get('wk-place-v1', null); // { at: the address, sent: the sessions it has, told: the week as it was told, on: when they last met, no: it was refused }
+  let meeting = false, once = false;
+  const ask = (url, o) => fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(15000), ...o });
+  const refused = e => /^HTTP 40[0134]/.test(e.message);
+  const savePlace = () => store.set('wk-place-v1', shared);
+  async function meet() { // first what is new here, in one request: the app may be closed right after a session
+    const mine = { app: Sync.board(weekNow()[1].filter(d => !d.day.extra).map(d => ({ date: d.date, part: d.own, full: d.full }))), first: earliest(log.map(e => e.date)) }, told = JSON.stringify(mine), news = log.filter(e => !shared.sent.includes(e.id));
+    if (news.length || told !== shared.told) { await Sync.push(shared.at, mine, news, ask); shared.sent.push(...news.map(e => e.id)); shared.told = told; savePlace(); }
+    const got = await Sync.pull(shared.at, ask); Object.assign(shared, { on: now(), no: false }); savePlace();
+    if (JSON.stringify(got.marks) === JSON.stringify(marks)) return;
+    marks = got.marks; store.set('wk-marks-v1', marks); if (built && !run && view !== 'end') renew();
+  }
+  async function sync() {
+    if (!shared || !SCHED) return; if (meeting) { once = true; return; }
+    meeting = true;
+    try { do { once = false; await meet(); } while (once); } catch (e) { if (refused(e)) { shared.no = true; savePlace(); } }
+    meeting = false; drawSync();
+  }
+  // The address was pasted in: the sessions that are in the place already come here first (a new phone), then all goes on as above.
+  async function join(text) {
+    const at = Sync.place(text); while (meeting) await new Promise(r => setTimeout(r, 100)); // (it may be asking the old address just now)
+    meeting = true; const was = shared;
+    try {
+      const there = await Sync.entries(at, ask), all = Sync.union(log, there); if (all !== log) { log = all; store.set('wk-log-v1', log); readLog(); }
+      shared = { at, sent: there.map(e => e.id) }; await meet(); say('Synced with the widget'); renew();
+    } catch (e) { shared = was; savePlace(); say(refused(e) ? 'That address was refused' : 'No signal. Paste it once more later.'); }
+    meeting = false; drawSync();
+  }
+  // Its part of the log page.
+  function drawSync() {
+    if (view !== 'log' || $('#sync').contains(document.activeElement)) return; // (never while something is being pasted)
+    const t = shared && shared.on && new Date(shared.on);
+    $('#sync').innerHTML = `${t ? `<div class="two"><b>Last synced</b><span id="synced">${ymd(t) === ymd(new Date()) ? 'Today' : `${WD[DAYS[t.getDay()]].slice(0, 3)}, ${MONTHS[t.getMonth()].slice(0, 3)} ${t.getDate()}`}, ${t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span></div>` : ''}
+      <label class="at"><b>Private address</b><input data-place type="text" inputmode="url" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${t ? 'Saved' : 'Paste it here'}" aria-label="The private address"></label>${shared && shared.no ? '<p class="last">The private address was refused. Paste the new one.</p>' : ''}`;
   }
 
   // ---- taps ----
@@ -734,7 +782,7 @@
     else if (view !== 'run') {
       if (tooSoon()) return;
       if (act === 'start') startRun(week[cur].key);
-      else if (act === 'log' || act === 'info') openPage(act);
+      else if (act === 'log' || act === 'info') { openPage(act); if (act === 'log') sync(); }
       else if (act === 'week') closePage();
       else if (act === 'copy') copyLog();
       else if (act === 'save') saveLog();
@@ -753,6 +801,8 @@
   document.addEventListener('focusout', ev => { const k = ev.target.dataset && ev.target.dataset.k; if (k && ev.target.matches('input')) { ev.target.parentElement.classList.remove('typing'); if (run) showNum(k); } });
   document.addEventListener('input', ev => { const k = ev.target.dataset && ev.target.dataset.body; if (k) { body[k] = ev.target.value.replace(',', '.').trim(); drawBody(); } });
   document.addEventListener('change', ev => { if (ev.target.dataset && ev.target.dataset.body) drawBody(true); });
+  document.addEventListener('input', ev => { if (ev.target.matches('[data-place]') && Sync.place(ev.target.value)) { ev.target.blur(); join(ev.target.value); } });
+  document.addEventListener('change', ev => { const t = ev.target; if (t.matches('[data-place]') && t.value.trim() && !Sync.place(t.value)) { t.value = ''; say('That is not the private address'); } });
   document.addEventListener('input', ev => { const k = ev.target.dataset && ev.target.dataset.k; if (k && run && drawn === run.i) { run.cur[k] = ev.target.value.replace(',', '.'); saveRun(); showNum(k); } });
   document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches('input')) ev.target.blur(); if (ev.key === 'Escape') closeAlt(); });
 
@@ -770,8 +820,9 @@
     if (document.hidden) return;
     if (run) { if (view === 'run') { keepAwake(true); tick(); if (run) flow(0); } return; }
     if (SCHED && built !== ymd(new Date())) { closeAlt(0, true); drawWeek(); redraw(); }
-    if (await loadSchedule()) renew();
+    sync(); if (await loadSchedule()) renew();
   });
+  window.addEventListener('online', () => sync());
 
   // ---- start ----
   async function loadSchedule(first) { // true when it brought something new
@@ -801,7 +852,7 @@
     openRun();
     if (run && !run.paused) pause(); else if (run) flow(0);
   }
-  function redraw() { if (view === 'log') drawLog(); if (view === 'info' && !infoEl.contains(document.activeElement)) { drawInfo(plan.i); fitInfo(); } }
+  function redraw() { if (view === 'log' && !logEl.contains(document.activeElement)) drawLog(); if (view === 'info' && !infoEl.contains(document.activeElement)) { drawInfo(plan.i); fitInfo(); } }
   // (the day that is shown stays, unless the new schedule has another week there: then it goes to today)
   function renew() { if (!built) begin(); else if (!run) { const was = plan.i + plan.state, at = Plan.weekAt(SCHED, ymd(new Date())); closeAlt(0, true); drawWeek(built === ymd(new Date()) && was === at.i + at.state ? cur : null); redraw(); } }
   async function boot() {
@@ -809,8 +860,8 @@
     if ($('#top').offsetHeight) document.documentElement.classList.add('old');
     if (location.hash) history.replaceState(null, '', location.pathname + location.search);
     if (run && (!run.steps || !run.steps[run.i])) { run = null; saveRun(); }
-    if (SCHED && (SCHED.days || SCHED.weeks)) begin(); // at once, from the last schedule: the new one follows if there is one
-    if (await loadSchedule(window.early)) renew();
+    if (SCHED && (SCHED.days || SCHED.weeks)) { begin(); sync(); } // at once, from the last schedule: the new one follows if there is one
+    if (await loadSchedule(window.early)) { renew(); sync(); }
     if (!built) pager.innerHTML = '<div class="page on"><div class="leaf"><div class="in"><h1 class="title">Workout</h1><p class="note">The schedule could not be loaded. Open the app once with a connection.</p></div></div></div>';
     keepUp();
     setTimeout(() => { if (!audio) try { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audio = new AC(); } catch (e) { audio = null; } }, 1200); // made ahead of time: it costs a frame or two at the first tap

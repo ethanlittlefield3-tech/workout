@@ -1,11 +1,11 @@
 // Plays a whole Monday at phone size on a clock moved by hand, then checks the log; then the week, the timer's odd
 // corners, and what an older version left behind on the phone.
-// Run: node tests/run.mjs   (serves the app folder itself; SHOTS=folder saves pictures, PART=1 to 7 plays one part;
-// parts 1 to 5 play the made-up week in tests/sample.json, 6 and 7 the plan itself)
+// Run: node tests/run.mjs   (serves the app folder itself; SHOTS=folder saves pictures, PART=1 to 8 plays one part;
+// parts 1 to 5 play the made-up week in tests/sample.json, 6 to 8 the plan itself, 8 with the private place played too)
 import { createRequire } from 'module';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+const { chromium } = require('playwright'), Store = require('./store.cjs');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
 const srv = http.createServer((q, s) => { let p = path.join(root, decodeURIComponent(q.url.split('?')[0])); if (q.url === '/' || q.url.startsWith('/?')) p = path.join(root, 'index.html');
@@ -17,11 +17,13 @@ const shots = process.env.SHOTS, errs = [], outside = [];
 const b = await chromium.launch();
 
 // A phone. Everything on it is asked for through what a person sees or taps; `at` sets its clock, `keep` its storage.
-async function phone({ at, keep, plan = sample, w = 390, h = 844, still = false } = {}) {
+async function phone({ at, keep, plan = sample, w = 390, h = 844, still = false, place } = {}) {
   const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: true, isMobile: true, serviceWorkers: 'block', reducedMotion: still ? 'reduce' : 'no-preference' });
   const p = await c.newPage(); p.setDefaultTimeout(8000);
-  p.on('pageerror', e => errs.push(e.message)); p.on('request', r => { if (!r.url().startsWith(url) && !r.url().startsWith('blob:')) outside.push(r.url()); });
+  p.on('pageerror', e => errs.push(e.message)); p.on('request', r => { if (!r.url().startsWith(url) && !r.url().startsWith('blob:') && !(place && r.url().startsWith(Store.HOST))) outside.push(r.url()); });
   await c.route('**/schedule.json', q => q.fulfill({ json: plan }));
+  if (place) await c.route(Store.HOST + '**', async q => { const r = q.request(), x = await place.fetch(r.url(), { method: r.method(), body: r.postData() || undefined }).catch(() => null); // (what it answers is allowed to any page, as Google's servers do)
+    await (x ? q.fulfill({ status: x.status, headers: { 'access-control-allow-origin': '*' }, json: await x.json() }) : q.abort('internetdisconnected')).catch(() => {}); });
   if (keep) await p.addInitScript(k => { if (!sessionStorage.kept) { sessionStorage.kept = 1; for (const n in k) localStorage.setItem(n, JSON.stringify(k[n])); } }, keep);
   await p.clock.install({ time: new Date(at) });
   const text = s => p.textContent(s).then(t => t.trim());
@@ -321,6 +323,64 @@ parts.push(async ok => {
     }
     ok(!wide.length, `${w} wide: every day, the info page and a workout fit` + (wide.length ? ' (' + wide.join('; ') + ')' : ''));
   }
+});
+
+// ---- the widget, and the private place where it meets the app (tests/store.cjs) ----
+parts.push(async ok => {
+  const place = Store.standIn(), w = Store.widget(place), week = real.weeks[0].days, slid = () => p.waitForTimeout(600), bar = (k, s) => week[k].blocks.map(() => s).join(' ');
+  const did = (date, day, more) => ({ id: Date.parse(date + 'T07:00:00'), date, day, name: week[day].name, start: new Date(date + 'T07:00:00').toISOString(), mins: 40, done: true, blocks: week[day].blocks.map(b => ({ name: b.name, secs: 300, skipped: false })), ...more });
+  const tue = did('2026-12-29', 'tue'), body = { lb: '161', ft: '5', in: '9', age: '31', sex: 'male' };
+  let f = await phone({ at: '2026-12-31T09:00:00', plan: real, keep: { 'wk-log-v1': [tue], 'wk-body-v1': body }, place }), { p } = f;
+  const log = async () => { await f.tap('[data-act=log]'); await slid(); }, back = async () => { await p.tap('#k-log [data-act=week]'); await slid(); }, there = k => [...place.docs.keys()].filter(x => x.includes('/log/')).length === k;
+  const until = async (what, ms = 4000) => { for (const end = Date.now() + ms; Date.now() < end; await p.waitForTimeout(40)) if (await what()) return true; return false; }; // (the place answers in its own time)
+  const again = () => p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))), paste = async s => { await p.fill('[data-place]', s); };
+  const said = s => until(async () => (await f.text('#say')) === s && await p.evaluate(() => document.querySelector('#say').classList.contains('on')));
+
+  await f.open(); ok(await f.bars('wed') === bar('wed', 'miss') && !place.asked.length, 'without the address the app talks to nobody, and knows nothing of the widget');
+  await log(); await f.shot('sync-before'); ok(await p.isVisible('[data-place]') && !await p.locator('#synced').count(), 'the log page asks for the private address');
+  await paste('https://example.com/something'); await p.press('[data-place]', 'Enter'); ok(await said('That is not the private address') && await p.inputValue('[data-place]') === '' && !place.asked.length, 'anything else is turned down, and asked nothing');
+  await paste(place.at.slice(0, -1) + 'X'); ok(await said('That address was refused') && !await f.saved('wk-place-v1'), 'so is an address that the place does not know');
+  place.down = true; await paste(place.at); ok(await said('No signal. Paste it once more later.') && !await f.saved('wk-place-v1'), 'with no signal it says so'); place.down = false;
+
+  await w.mark(['2026-12-30', true]); await paste('  ' + place.at + '\n');
+  ok(await until(async () => await p.locator('#synced').count() && await f.text('#synced') === 'Today, 9:00 AM'), 'the right one is taken at once, and it says when the two last met'); await slid(); await f.shot('sync-after');
+  ok(await p.inputValue('[data-place]') === '' && !(await p.content()).includes(place.at.slice(-20)), 'the address is not left on the screen');
+  ok(there(1) && JSON.parse([...place.docs.values()][1].entry.stringValue).name === tue.name, 'the sessions on the phone are in the private place');
+  ok(JSON.stringify(await w.sees()) === JSON.stringify({ '2026-12-29': 'done ' + '1'.repeat(week.tue.blocks.length) }), 'the widget is told which day was done, block by block');
+  ok(!/161|"31"|male|lb"/.test(JSON.stringify([...place.docs])), 'the body numbers are not in it');
+  ok(await p.getAttribute('[data-date="2026-12-30"]', 'class') === 'did', 'a day marked on the widget counts as trained in the month');
+  const rows = await p.$$eval('.session', a => a.map(x => x.textContent.replace(/\s+/g, ' ').trim())); ok(rows.length === 2 && rows[0].startsWith(week.wed.name) && rows[0].endsWith('Done on the widget') && (await f.text('#log .sub')).startsWith('2 sessions'), 'and is among the sessions, under the name the plan has for it (' + rows[0] + ')');
+  await p.evaluate(() => { navigator.clipboard.writeText = t => { window.sent = t; return Promise.resolve(); }; }); await p.tap('[data-act=copy]'); await p.waitForFunction(() => window.sent);
+  const sent = JSON.parse(await p.evaluate(() => window.sent)); ok(sent.sessions.length === 1 && sent.doneOnWidget.join() === '2026-12-30' && !JSON.stringify(sent).includes('firestore'), 'the log that is sent has it too, and never the address');
+  await back(); ok(await f.bars('wed') === bar('wed', 'done') && await f.bars('tue') === bar('tue', 'done'), 'the week shows it done');
+  await f.day('wed'); await f.shot('sync-day'); ok((await f.sub()).startsWith('Done on the widget') && await p.textContent('#start') === 'Start again', 'and its page says where');
+
+  // a day is opened again on the widget; the app is told when it comes back into view
+  await w.mark(['2026-12-30', false], ['2026-12-31', true], ['2026-12-24', true]); place.asked.length = 0; await again();
+  ok(await until(async () => await f.bars('wed') === bar('wed', 'miss') && await f.bars('thu') === bar('thu', 'done')), 'what changed on the widget is there when the app is opened again');
+  ok(place.asked.length === 1, 'for one question, when the app has nothing to say (' + place.asked + ')');
+  await w.mark(['2026-12-31', false]); place.down = true; await p.reload(); await f.there(); ok(await f.bars('thu') === bar('thu', 'done'), 'with no signal it shows what it last knew');
+
+  // a session, done with no signal
+  await f.day('thu'); await f.start(); await f.step('#main'); await p.tap('#end'); await p.tap('#end'); await f.drawn();
+  ok((await f.saved('wk-log-v1')).length === 2 && there(1), 'a session done with no signal is saved on the phone');
+  place.down = false; await p.evaluate(() => window.dispatchEvent(new Event('online'))); const bits = await until(() => there(2)) && (await w.sees())['2026-12-31'];
+  ok(bits === 'part 1' + '0'.repeat(week.thu.blocks.length - 1), 'and goes to the place as soon as there is one, with the block that was done (' + bits + ')');
+  await f.start(); place.asked.length = 0; for (let i = 0; i < 80 && await p.isVisible('#run'); i++) { if (await p.locator('#f-r').count() && !await p.inputValue('#f-r')) await p.fill('#f-r', '9'); await f.step('#main'); }
+  ok(await until(() => there(3)) && (await w.sees())['2026-12-31'] === 'done ' + '1'.repeat(week.thu.blocks.length), 'a session that is finished in the app is done on the widget');
+  ok(place.asked[0].startsWith('POST'), 'and is sent before anything is asked');
+  ok([...place.docs.values()].find(x => x.first).first.stringValue === '2026-12-29', 'the widget is told the first day of the log, not of its own marks');
+  await f.c.close();
+
+  // a new phone: the log comes back out of the place
+  f = await phone({ at: '2027-01-01T18:00:00', plan: real, place }); p = f.p; await f.open(); await log(); ok((await f.text('#log')).includes('Nothing logged yet'), 'a new phone knows nothing');
+  await paste(place.at); ok(await until(async () => (await p.locator('.session').count()) === 4) && (await f.saved('wk-log-v1')).length === 3, 'the address brings the whole log back, and the day that was marked'); const n = place.docs.size;
+  await back(); ok(await f.bars('tue') === bar('tue', 'done') && await f.bars('thu') === bar('thu', 'done'), 'and the week with it'); ok(place.docs.size === n, 'without a session written twice');
+  place.slow = 500; await until(async () => !await p.evaluate(() => document.querySelector('#say').classList.contains('on'))); await log(); await paste(place.at); ok(await said('Synced with the widget'), 'an address that is pasted while the app is asking is not lost'); place.slow = 0; await back();
+  // the place is locked with another key: the app says so, and goes on
+  const key = place.docs; place.fetch = async () => ({ ok: false, status: 403, json: async () => ({}) }); await again(); await log();
+  ok(await until(async () => (await f.text('#log')).includes('The private address was refused')), 'a key that was changed is told on the log page'); await f.shot('sync-refused'); ok(key.size === n, 'and nothing is lost');
+  await f.c.close();
 });
 
 const found = await Promise.all(parts.filter((_, i) => !process.env.PART || +process.env.PART === i + 1).map(async part => { const a = []; try { await part((c, m) => a.push([c, m])); } catch (e) { a.push([false, 'stopped: ' + e.message.split('\n')[0] + ' ' + (e.stack.match(/run\.mjs:\d+/) || '')]); } return a; }));

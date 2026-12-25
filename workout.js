@@ -754,7 +754,7 @@
   ['touchstart', 'touchmove', 'scroll'].forEach(n => pager.addEventListener(n, () => { stir = performance.now(); }, { capture: true, passive: true }));
   function fresh() {
     clearTimeout(due); if (!built || run || view === 'end') return; const x = pager.scrollLeft / pw;
-    if (view === 'home' && pw && (performance.now() - stir < 300 || Math.abs(x - Math.round(x)) > 0.01 || leaves[cur].getAnimations().length)) due = setTimeout(fresh, 150); else renew(true);
+    if (view === 'home' && pw && (performance.now() - stir < 300 || Math.abs(x - cur) > 0.01 || leaves[cur].getAnimations().length)) due = setTimeout(fresh, 150); else renew(true);
   }
   async function sync() {
     if (!shared || !SCHED) return; if (meeting) { once = true; return; }

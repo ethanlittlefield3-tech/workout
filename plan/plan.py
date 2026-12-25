@@ -18,9 +18,9 @@ THU = [("Easy run", 2, 1, 5), ("Easy run", 2, 1, 6), ("Easy run", 3, 1, 5), ("Ea
        ("Easy run", 5, 1, 3), ("Race effort", 10, 2, 3), ("Race effort", 10, 2, 2), ("Quick 1, easy 2", 1, 2, 5)]
 CUT_ALL, CUT_LEGS = {1, 4, 9, 11}, {8, 10}                   # weeks with one set fewer
 
-# Weeks whose days are not in the usual order: which usual day's workout each day holds, None for a rest day.
+# The order of the days: the usual one, and a week's own (which usual day's workout each day holds, None for a rest day).
 USUAL = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-MOVED = {1: (None, "mon", "tue", "wed", None, "fri", "sat"),
+ORDER = {1: (None, "mon", "tue", "wed", None, "fri", "sat"),
          2: ("mon", "fri", "tue", "wed", "sat", None, None),
          9: ("mon", "tue", "wed", "thu", "fri", None, None)}
 
@@ -86,7 +86,7 @@ def week(w):
         d["fri"] = ("Rest", None)
         d["sat"] = ("Shake the legs out", [timed("Warm-up walk", 300), timed("Easy jog", 600), timed("Stretch", 300)])
         d["sun"] = ("Half marathon", [timed("Warm-up walk", 300), dict(type="stopwatch", name="Half marathon", miles=13.1, log=["distance"])])
-    return {k: d[m] if m else ("Rest", None) for k, m in zip(USUAL, MOVED.get(w, USUAL))}
+    return {k: d[m] if m else ("Rest", None) for k, m in zip(USUAL, ORDER.get(w, USUAL))}
 
 def before():
     """The days right before the start, in the calendar week before week 1: about half an hour each, with nothing but a

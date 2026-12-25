@@ -39,6 +39,7 @@ test('what the widget is told of a day: done or in part, and which of its blocks
     { date: '2026-12-30', part: [1, 0, 2], full: true }, { date: '2026-12-31', part: [1, 0, 0], full: false }, { date: '2027-01-01', part: [0, 0], full: false },
   ]), { '2026-12-29': 'done 111', '2026-12-30': 'done 101', '2026-12-31': 'part 100' });
 });
+test('a finished day stays done when every exercise in it has another name since', () => is.deepEqual(S.board([{ date: '2026-12-29', part: [0, 0], full: true }, { date: '2026-12-30', part: [0, 0], full: false }]), { '2026-12-29': 'done 00' }));
 test('a day with every block done is done, also when the session was ended early', () => is.deepEqual(S.board([{ date: '2026-12-29', part: [1, 1], full: false }]), { '2026-12-29': 'done 11' }));
 
 test('what is kept of the marks on the phone is looked at again before it is used', () => {

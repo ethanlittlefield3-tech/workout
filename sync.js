@@ -32,7 +32,7 @@
   }
 
   // What the widget is told of a week. `part`: how much of each block was done, `full`: a session of that day was finished.
-  const board = days => Object.fromEntries(days.filter(d => d.part.some(n => n)).map(d => [d.date, `${d.full || d.part.every(n => n) ? 'done' : 'part'} ${d.part.map(n => (n ? 1 : 0)).join('')}`]));
+  const board = days => Object.fromEntries(days.filter(d => d.full || d.part.some(n => n)).map(d => [d.date, `${d.full || d.part.every(n => n) ? 'done' : 'part'} ${d.part.map(n => (n ? 1 : 0)).join('')}`]));
 
   // ---- the place ----
   const text = s => ({ stringValue: s }), fields = v => (v && v.mapValue && v.mapValue.fields) || {}, map = (keys, value) => ({ mapValue: { fields: Object.fromEntries(keys.map(k => [k, value(k)])) } });

@@ -13,7 +13,7 @@ const srv = http.createServer((q, s) => { let p = path.join(root, decodeURICompo
 await new Promise(r => srv.listen(0, r)); const url = `http://localhost:${srv.address().port}/`;
 let fails = 0; const say = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };
 const sample = JSON.parse(fs.readFileSync(path.join(root, 'tests/sample.json'))), real = JSON.parse(fs.readFileSync(path.join(root, 'schedule.json')));
-const shots = process.env.SHOTS, errs = [], outside = [];
+const shots = process.env.SHOTS, errs = [], outside = [], astray = new Set(); let moved = 0;
 const b = await chromium.launch();
 
 // A phone, with the app on its Home Screen (`tab`: in a browser). Everything on it is asked for through what a person sees
@@ -23,6 +23,9 @@ async function phone({ at, keep, plan = sample, w = 390, h = 844, still = false,
   const p = await c.newPage(); p.setDefaultTimeout(8000);
   p.on('pageerror', e => errs.push(e.message)); p.on('request', r => { if (!r.url().startsWith(url) && !r.url().startsWith('blob:') && !(place && r.url().startsWith(Store.HOST))) outside.push(r.url()); });
   await p.addInitScript(() => { window.frame = requestAnimationFrame.bind(window); }); // (the clock moved by hand has frames of its own, which are not those of the screen)
+  // A browser may begin a movement a moment after it was asked to, and a slow machine draws that moment too. So every movement is looked at a thousandth of a second before its start: it has to show the start, never where it ends.
+  p.on('console', m => { const [k, x] = m.text().split(': '); if (k === 'moves') { moved++; if (x) astray.add(x); } });
+  await p.addInitScript(() => { const go = Element.prototype.animate; Element.prototype.animate = function (...o) { if (!(o[1] && o[1].timeline)) { const x = go.apply(this, o), look = t => { x.currentTime = t; const s = getComputedStyle(this); return s.transform + ' ' + s.opacity; }; x.pause(); console.debug('moves: ' + (look(-1) === look(x.effect.getTiming().delay) ? '' : `${this.id || this.className || this.localName} in ${this.closest('[id]').id}`)); x.cancel(); } return go.apply(this, o); }; });
   if (!tab) await p.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
   await c.route('**/schedule.json', q => q.fulfill({ json: plan }));
   if (place) await c.route(Store.HOST + '**', async q => { const r = q.request(), x = await place.fetch(r.url(), { method: r.method(), body: r.postData() || undefined }).catch(() => null); // (what it answers is allowed to any page, as Google's servers do)
@@ -456,6 +459,7 @@ parts.push(async ok => {
   // the place is emptied
   twice.docs.clear(); await again(); ok(await until(() => there() === 2) && JSON.stringify(await Store.widget(twice).sees()) === JSON.stringify({ '2026-12-29': all('tue'), '2026-12-30': all('wed') }), 'a place that was emptied gets everything again when the app is opened');
   twice.docs.delete([...twice.docs.keys()].find(k => !k.includes('/log/'))); await again(); ok(await until(async () => [...twice.docs.values()].some(d => d.has && Object.keys(d.has.mapValue.fields).length === 2)), 'so does one that has lost only its small document');
+  await p.clock.runFor(6000); await slid(); twice.slow = 300; twice.asked.length = 0; await again(); await until(() => twice.asked.length === 1); await again(); ok(await until(() => twice.asked.length > 1, 2500), 'the app is left and opened again before the place has answered: it asks again at once, not five seconds later');
   await f.c.close();
 });
 
@@ -545,6 +549,7 @@ found.flat().forEach(([c, m]) => say(c, m));
 
 srv.close();
 say(outside.length === 0, 'nothing is loaded from any other site' + (outside.length ? ': ' + outside[0] : ''));
+say(!astray.size, `every movement stands at its start until the browser has begun it (${moved} looked at)` + (astray.size ? ', but not: ' + [...astray].join(', ') : ''));
 say(errs.length === 0, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
 await b.close();
 console.log(fails ? `${fails} FAILED` : 'all passed'); process.exit(fails ? 1 : 0);

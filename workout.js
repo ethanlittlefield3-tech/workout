@@ -153,7 +153,7 @@
   }
 
   // ---- motion ----
-  const play = (el, frames, o) => (el ? el.animate(frames, o) : null);
+  const play = (el, frames, o) => (el ? el.animate(frames, { fill: 'backwards', ...o }) : null); // (backwards: a slow phone draws the moment before a movement begins too, and that has to be its start, never its end)
   const shift = el => new DOMMatrixReadOnly(getComputedStyle(el).transform); // where it is on screen at this moment, mid-move or not
 
   // ---- the week ----
@@ -337,14 +337,14 @@
     if (still.matches) return gone();
     play(el.querySelector('.sheet'), [{ transform: `translateY(${unfold(el)}px)` }, { transform: 'none' }], { duration: 440, easing: GLIDE });
     words(el, 0, 1, { duration: 220, delay: 90 });
-    play(home, [{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: 'ease-out', fill: 'forwards' }).onfinish = e => { gone(); e.target.cancel(); };
+    play(home, [{ opacity: 1 }, { opacity: 0 }], { duration: 110, easing: 'ease-out', fill: 'both' }).onfinish = e => { gone(); e.target.cancel(); };
   }
   function closePage() {
     const el = side(), name = view; home.hidden = false; view = app.dataset.view = 'home'; fitWeek(); showKeys('home');
     const gone = () => { el.hidden = view !== name; };
     if (still.matches) return gone();
     words(el, 1, 0, { duration: 100 });
-    if (el.scrollTop < 40) play(el.querySelector('.sheet'), [{ transform: 'none' }, { transform: `translateY(${unfold(el)}px)` }], { duration: 340, easing: GLIDE, fill: 'forwards' });
+    if (el.scrollTop < 40) play(el.querySelector('.sheet'), [{ transform: 'none' }, { transform: `translateY(${unfold(el)}px)` }], { duration: 340, easing: GLIDE, fill: 'both' });
     play(home, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 90, easing: 'ease-out', fill: 'backwards' }).onfinish = gone;
   }
 
@@ -415,8 +415,8 @@
   function closeAlt(at = 0, now) { // at: how far it was pulled down already
     if (!slip) return; const el = slip; slip = null; showKeys(under);
     if (still.matches || now) { el.hidden = true; return; }
-    play(el.firstChild, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' });
-    play(el.lastChild, [{ transform: `translateY(${at}px)` }, { transform: 'translateY(101%)' }], { duration: 260, easing: GLIDE, fill: 'forwards' }).onfinish = () => { if (slip !== el) el.hidden = true; };
+    play(el.firstChild, [{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'both' });
+    play(el.lastChild, [{ transform: `translateY(${at}px)` }, { transform: 'translateY(101%)' }], { duration: 260, easing: GLIDE, fill: 'both' }).onfinish = () => { if (slip !== el) el.hidden = true; };
   }
   let tug = null; // pulled down by the finger
   $('#alt').addEventListener('pointerdown', e => { const p = e.target.closest('.slip'); tug = slip && p && e.isPrimary && !p.matches('.long') ? { p, y: e.clientY, d: 0 } : null; });
@@ -758,19 +758,20 @@
   }
   async function sync() {
     if (!shared || !SCHED) return; if (meeting) { once = true; return; }
-    clearTimeout(later); meeting = true; let lost;
+    clearTimeout(later); later = 0; meeting = true; let lost;
     do { once = lost = false; try { await meet(); } catch (e) { lost = !refused(e); if (!lost) { shared.no = true; savePlace(); } } } while (once);
     meeting = false; drawSync();
+    if (later) return; // the app was opened again meanwhile, and asks in a moment
     if (lost) askIn(misses++ ? 60000 : 4000); else { misses = 0; if (looked) askIn(5000); looked = false; }
   }
-  const askIn = ms => { clearTimeout(later); later = setTimeout(() => { if (!document.hidden) sync(); }, ms); };
+  const askIn = ms => { clearTimeout(later); later = setTimeout(() => { later = 0; if (!document.hidden) sync(); }, ms); };
   // The app has come into view, or the signal is back. It asks a moment later: an iPhone that is just waking the page up
   // loses what is asked in the same instant. And once more after a few seconds: a tap on the widget may still be on its way.
   function look() { looked = true; misses = 0; askIn(400); }
   // The address was pasted in: the sessions that are in the place already come here (a new phone), then all goes on as above.
   async function join(at) {
     say('One moment'); while (meeting) await new Promise(r => setTimeout(r, 100)); // (it may be asking at the old address just now)
-    clearTimeout(later); meeting = true; const was = shared;
+    clearTimeout(later); later = 0; meeting = true; const was = shared;
     try { shared = { at, sent: [], told: '' }; await meet(true); say('Address saved'); }
     catch (e) { shared = was; savePlace(); say(refused(e) ? 'That address was refused' : 'Could not reach it. Paste it once more later.'); }
     meeting = false; drawSync(); if (once) sync();

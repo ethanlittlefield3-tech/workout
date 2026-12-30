@@ -25,6 +25,20 @@
   // The days that were marked on the widget, each with the name its session had then.
   const marksOf = m => Object.fromEntries(Object.entries(m || {}).filter(([d, name]) => isDate(d) && typeof name === 'string' && name && name.length < 200).sort());
 
+  // The days that traded places (plan.js), by date. Only a week that is whole counts: the same days, each once.
+  const monday = d => { const t = Date.parse(d + 'T00:00Z'); return new Date(t - ((new Date(t).getUTCDay() + 6) % 7) * DAY).toISOString().slice(0, 10); };
+  function movesOf(m) {
+    const weeks = {}, out = {};
+    for (const [d, from] of Object.entries(m || {}).sort()) if (isDate(d) && isDate(from)) (weeks[monday(d)] = weeks[monday(d)] || []).push([d, from]);
+    for (const week of Object.values(weeks)) if (week.map(x => x[0]).join() === week.map(x => x[1]).sort().join()) Object.assign(out, Object.fromEntries(week));
+    return out;
+  }
+  // What the place has of them comes in for the weeks that this phone knows nothing of (a new one, or one put back).
+  function bothMoves(mine, theirs) {
+    const have = new Set(Object.keys(mine).map(monday));
+    return movesOf({ ...Object.fromEntries(Object.entries(theirs).filter(([d]) => !have.has(monday(d)))), ...mine });
+  }
+
   // Both logs as one. What is on the phone stays as it is: the other one only adds the sessions it does not have.
   function union(mine, theirs) {
     const have = new Set(mine.map(e => e.id)), more = theirs.filter(e => isSession(e) && !have.has(e.id));
@@ -43,7 +57,7 @@
   async function pull(at, ask) {
     const r = await ask(at), none = r.status === 404; if (!r.ok && !none) fail(r);
     const f = none ? {} : (await r.json()).fields || {}, words = k => Object.fromEntries(Object.entries(fields(f[k])).map(([d, v]) => [d, v && v.stringValue]));
-    return { none, marks: marksOf(words('widget')), app: words('app'), first: (f.first && f.first.stringValue) || '', has: Object.keys(fields(f.has)).map(Number).filter(Number.isFinite).sort((a, b) => a - b) };
+    return { none, marks: marksOf(words('widget')), app: words('app'), moves: movesOf(words('moves')), first: (f.first && f.first.stringValue) || '', has: Object.keys(fields(f.has)).map(Number).filter(Number.isFinite).sort((a, b) => a - b) };
   }
   async function entries(at, ask) {
     const all = []; let next = '';
@@ -57,13 +71,13 @@
   // Everything in one request, which the phone still sends when the app is closed right after it (`keepalive`, up to 64 KB).
   // It names only the days and the sessions that this phone knows of, so it never wipes what another one told. (Google takes
   // 500 writes at once. The document is made if it is not there, also by a log with nothing in it.)
-  async function push(at, { app, first, has }, sessions, ask) {
-    const name = at.slice(at.indexOf('projects/')), days = Object.keys(app), ids = has || sessions.map(e => e.id), log = sessions.map(e => ({ update: { name: `${name}/log/${e.id}`, fields: { entry: text(JSON.stringify(e)) } } }));
+  async function push(at, { app, first, has, moves = {} }, sessions, ask) {
+    const name = at.slice(at.indexOf('projects/')), days = Object.keys(app), swapped = Object.keys(moves), ids = has || sessions.map(e => e.id), log = sessions.map(e => ({ update: { name: `${name}/log/${e.id}`, fields: { entry: text(JSON.stringify(e)) } } }));
     const commit = async writes => { const body = JSON.stringify({ writes }), r = await ask(at.replace(/\/workout\/[^/]+$/, ':commit'), { method: 'POST', body, keepalive: body.length < 5e4 }); if (!r.ok) fail(r); };
     while (log.length > 400) await commit(log.splice(0, 400));
-    await commit([{ update: { name, fields: { app: map(days, d => text(app[d])), ...(first ? { first: text(first) } : {}), has: map(ids, () => ({ booleanValue: true })) } }, updateMask: { fieldPaths: [...days.map(d => 'app.`' + d + '`'), ...(first ? ['first'] : []), ...ids.map(id => 'has.`' + id + '`')] } }, ...log]);
+    await commit([{ update: { name, fields: { app: map(days, d => text(app[d])), ...(swapped.length ? { moves: map(swapped, d => text(moves[d])) } : {}), ...(first ? { first: text(first) } : {}), has: map(ids, () => ({ booleanValue: true })) } }, updateMask: { fieldPaths: [...days.map(d => 'app.`' + d + '`'), ...swapped.map(d => 'moves.`' + d + '`'), ...(first ? ['first'] : []), ...ids.map(id => 'has.`' + id + '`')] } }, ...log]);
   }
 
-  const api = { place, planned, marksOf, union, board, pull, entries, push };
+  const api = { place, planned, marksOf, movesOf, bothMoves, union, board, pull, entries, push };
   if (typeof module !== 'undefined') module.exports = api; else root.Sync = api;
 })(this);

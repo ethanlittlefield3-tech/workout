@@ -1,7 +1,7 @@
 // Plays a whole Monday at phone size on a clock moved by hand, then checks the log; then the week, the timer's odd
 // corners, and what an older version left behind on the phone.
-// Run: node tests/run.mjs   (serves the app folder itself; SHOTS=folder saves pictures, PART=1 to 11 plays one part;
-// parts 1 to 5 and 11 play the made-up week in tests/sample.json, 6 to 10 the plan itself, 8 to 10 with the private place played too)
+// Run: node tests/run.mjs   (serves the app folder itself; SHOTS=folder saves pictures, PART=1 to 12 plays one part;
+// parts 1 to 5 and 11 play the made-up week in tests/sample.json, 6 to 10 and 12 the plan itself, 8 to 10 and 12 with the private place played too)
 import { createRequire } from 'module';
 import http from 'http'; import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const require = createRequire(import.meta.url);
@@ -547,6 +547,92 @@ parts.push(async ok => {
     await go(2, false); await twoFrames(p); const s = await p.locator('#strip').boundingBox(), day = s.width / 7, y = s.y + 60, x0 = s.x + day * 2.5; await film(p); await p.mouse.move(x0, y); await p.mouse.down(); for (let i = 1; i <= 6; i++) await p.mouse.move(x0 + day * 0.4 * i, y); await twoFrames(p);
     { const x = await where(p); ok(near(x.ink, 4, 0.05) && near(x.page, x.ink) && x.off < 0.1, `a pull right after a swipe: it goes with the finger (${x.ink.toFixed(2)}, ${x.page.toFixed(2)})`); } await p.mouse.up(); await rested(p); { const x = await where(p), v = await cut(p); ok(x.page === 4 && near(x.ink, 4) && smooth(v), `and lands on Friday, with no jump (${told(v)})`); }
     await f.c.close(); }
+});
+
+// ---- days that trade places: this week changes, on the phone and in the private place, and the plan does not ----
+parts.push(async ok => {
+  const S = require('../sync.js'), place = Store.standIn(), w = Store.widget(place), tue = did('2026-12-29', 'tue'), thu = '2026-12-31';
+  const start = async (o = {}, keep = {}) => { const f = await phone({ at: thu + 'T09:00:00', plan: real, keep: { 'wk-place-v1': { at: place.at, sent: [], told: '' }, ...keep }, place, ...o }); await f.open(); return f; };
+  let f = await start({}, { 'wk-log-v1': [tue] }), { p } = f, { slid, until, info, there, short } = syncing(f, place);
+  const column = k => f.text(`#strip [data-day=${k}] .sh`), can = () => p.locator('.page.on .move').count(), there_ = async () => (await S.pull(place.at, place.fetch)).moves, traded = async () => JSON.stringify(Object.entries(await there_()).filter(([d, from]) => d !== from));
+  const picks = () => p.$$eval('#alt .picks button', a => a.map(b => [...b.children].map(x => x.textContent).filter(Boolean).join(', ')));
+  const move = async () => { await f.tap('.page.on .move'); await slid(); }, pick = async name => { await p.tap(`#alt .picks button:has(.n:text-is("${name}"))`); await slid(); };
+  await until(() => there() === 1); await p.clock.runFor(6000); await slid();
+  ok(await f.title() === week.thu.name && await can() === 1 && await p.getAttribute('.page.on .move', 'aria-label') === 'Swap today with another day', 'two arrows stand by the name of today’s workout');
+  { const r = await p.locator('.page.on .move').boundingBox(); ok(r.width >= 44 && r.height >= 44, `and are big enough for a thumb (${r.width} by ${r.height})`); }
+  await f.day('tue'); ok(await can() === 0, 'a day that is done stays where it is'); await f.day('mon'); ok(await can() === 0, 'and so does a rest day that is over'); await f.day('thu');
+  await p.evaluate(() => { document.querySelector('.page.on .move').click(); document.querySelector('#alt .picks button').click(); }); await slid(); ok(await p.isVisible('#alt') && !(await f.saved('wk-moves-v1')), 'a tap that comes right after the one that opened the slip picks nothing');
+  ok(JSON.stringify(await picks()) === JSON.stringify([`Wed, ${week.wed.name}, missed`, 'Fri, Rest', `Sat, ${week.sat.name}`, `Sun, ${week.sun.name}`]), 'they offer the other days that are not done (' + (await picks()).join('; ') + ')');
+  await p.tap('#k-alt button'); await slid(); ok(await p.isHidden('#alt') && await f.title() === week.thu.name, 'Close changes nothing');
+
+  // a run today instead of strength
+  await move(); await pick(week.wed.name);
+  ok(await p.isHidden('#alt') && await f.title() === week.wed.name && (await f.text('.page.on')).includes('Moved from Wednesday'), 'today takes the run, and says where it came from (' + await f.title() + ')');
+  ok(await column('thu') === 'Run' && await column('wed') === 'Strength' && await f.bars('wed') === bar('thu', 'miss') && await f.bars('thu') === bar('wed', 'open'), 'the two columns of the week trade places (' + await column('wed') + ', ' + await column('thu') + ')');
+  ok(JSON.stringify(await f.saved('wk-moves-v1')) === JSON.stringify({ '2026-12-30': thu, [thu]: '2026-12-30' }), 'the phone keeps it');
+  ok(await until(async () => await traded() === JSON.stringify([['2026-12-30', thu], [thu, '2026-12-30']])) && Object.keys(await there_()).length === 7, 'and the private place is told of the whole week, for the widget');
+  await short(); { const e = (await f.saved('wk-log-v1'))[0]; ok(e.name === week.wed.name && e.day === 'thu' && e.date === thu, 'what is started then is the run, and is logged on today'); }
+  ok((await f.sub()).startsWith('Ended early') && await until(async () => /^part 1/.test((await w.sees())[thu] || '')), 'a run broken off after its first block shows as begun');
+  await move(); ok((await picks())[0] === `Wed, ${week.thu.name}, puts it back`, 'the day it was traded with says that it puts it back (' + (await picks())[0] + ')');
+  await pick(week.thu.name);
+  ok(await f.title() === week.thu.name && !(await f.text('.page.on')).includes('Moved from') && !(await f.sub()).startsWith('Ended early') && await p.textContent('#start') === 'Start', 'back again, strength does not show the run that was begun (' + await f.sub() + ')');
+  ok(await until(async () => (await w.sees())[thu] === 'part ' + '0'.repeat(week.thu.blocks.length)), 'and the widget is told that nothing of it is done (' + (await w.sees())[thu] + ')');
+  ok(await until(async () => await traded() === '[]' && (await there_())[thu] === thu), 'the place is told that it was taken back');
+
+  // what was begun goes with its workout, wherever that is moved
+  const wed = '2026-12-30', sun = '2027-01-03', none = k => 'part ' + '0'.repeat(week[k].blocks.length), sees = () => w.sees();
+  const begun = async (day, date) => (await f.sub()).startsWith('Ended early') && await p.textContent('#start') === 'Start again' && await until(async () => (await sees())[date] === 'part 1000') && (await f.bars(day)).startsWith('done ');
+  await f.day('wed'); ok(await begun('wed', wed), 'the run that was begun on today is on Wednesday again, begun (' + await f.sub() + '; ' + await f.bars('wed') + ')'); await f.day('thu');
+  await move(); await pick(week.wed.name); ok(await begun('thu', thu) && await until(async () => (await sees())[wed] === none('thu')), 'and comes to today with it, and the widget takes it off Wednesday (' + await f.sub() + '; ' + (await sees())[wed] + ')');
+  await move(); await pick(week.sun.name); ok(await f.title() === week.sun.name && !(await f.sub()).startsWith('Ended early') && await until(async () => (await sees())[thu] === none('sun')), 'moved on to Sunday, today does not keep it (' + await f.sub() + ')');
+  await f.day('sun'); ok(await begun('sun', sun), 'Sunday has it (' + await f.sub() + '; ' + await f.bars('sun') + ')'); await f.day('thu');
+  await move(); await pick(week.wed.name); await move(); await pick(week.thu.name);
+  ok(await f.title() === week.thu.name && await until(async () => await traded() === '[]' && (await sees())[wed] === 'part 1000' && (await sees())[thu] === none('thu') && (await sees())[sun] === none('sun')), 'and after all that each day has its own again (' + JSON.stringify(await sees()) + ')');
+
+  // a day that takes a rest day’s place leaves nothing of the workout behind there
+  { const fri = '2027-01-01', untouched = d => /^part 0+$/.test(d || '');
+    await f.day('wed'); await move(); await pick('Rest'); ok(await f.title() === 'Rest day' && await until(async () => untouched((await sees())[wed]) && (await sees())[fri] === 'part 1000'), 'the begun run takes Friday, and nothing of it is left on the rest day (' + (await sees())[wed] + '; ' + (await sees())[fri] + ')');
+    await f.day('fri'); await move(); await pick('Rest'); ok(await until(async () => (await sees())[wed] === 'part 1000' && untouched((await sees())[fri])), 'and back again (' + (await sees())[wed] + '; ' + (await sees())[fri] + ')'); await f.day('thu'); }
+
+  // a rest day trades like any other
+  await move(); await pick('Rest');
+  ok(await f.title() === 'Rest day' && await p.textContent('#start') === 'Start the stretch' && (await f.sub()).startsWith('Tomorrow: ' + week.thu.name) && await column('fri') === 'Strength', 'today can take Friday’s rest, and Friday then has the strength (' + await f.sub() + ')');
+  await f.day('fri'); ok((await f.text('.page.on')).includes('Moved from Thursday') && await can() === 1, 'which says so'); await move(); ok((await picks()).includes('Today, Rest, puts it back'), 'and can go back'); await pick('Rest'); await f.day('thu'); ok(await f.title() === week.thu.name, 'where it was');
+
+  // it stays after the app is closed, the info page follows, and another phone gets it
+  await move(); await pick(week.sun.name); await p.reload(); await f.there(); ok(await f.title() === week.sun.name && await column('sun') === 'Strength', 'the swap is still there when the app is opened again');
+  await info(); { const rows = await p.$$eval('#wk .days li', a => a.slice(0, 7).map(x => x.textContent.replace(/\s+/g, ' ').trim())); ok(rows[3].includes(week.sun.name) && rows[6].includes(week.thu.name), 'the week on the info page follows (' + rows[3] + '; ' + rows[6] + ')'); }
+  await p.tap('#later'); await slid(); { const rows = await p.$$eval('#wk .days li', a => a.slice(0, 7).map(x => x.textContent)); ok(rows[3].includes(real.weeks[1].days.thu.name), 'and the next week is as the plan has it'); }
+  await until(async () => (await there_())[thu] === '2027-01-03');
+  // the place still has an older swap of the same week, of days this phone never traded: what the phone has is what counts
+  await Store.write(place, '', { moves: { mapValue: { fields: { '2026-12-30': { stringValue: '2027-01-02' }, '2027-01-02': { stringValue: '2026-12-30' } } } } }, ['moves.`2026-12-30`', 'moves.`2027-01-02`']);
+  await f.tap('#k-info [data-act=week]'); await slid(); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  ok(await until(async () => await traded() === JSON.stringify([[thu, '2027-01-03'], ['2027-01-03', thu]])), 'an older swap that was left in the place gives way to the week the phone has (' + await traded() + ')');
+  await f.c.close();
+  f = await start(); p = f.p; ({ slid, until, info, there, short } = syncing(f, place));
+  ok(await until(async () => await column('sun') === 'Strength' && await column('thu') === 'Long'), 'a phone that knows nothing of it gets the swap from the private place');
+  await f.c.close();
+
+  // a day finished, and the smallest phone
+  f = await start({ w: 320, h: 568, still: true }, { 'wk-log-v1': [did(thu, 'thu', { id: 5 })] }); p = f.p; ({ slid } = syncing(f, place));
+  ok(await can() === 0, 'today cannot be traded once it is done');
+  await f.day('sat'); await move(); ok(!(await picks()).some(x => x.startsWith('Today')), 'and no other day can take its place');
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('#alt *, .page.on .title *')].every(e => e.getBoundingClientRect().right <= innerWidth + 1)), 'the days to pick from fit the smallest phone');
+  await f.shot('swap'); await f.c.close();
+
+  // a mark from the widget on a day whose begun workout has moved on: it is another workout, so the log lists both
+  { const marked = Store.standIn(); await Store.widget(marked).mark({ [thu]: week.sat.name });
+    f = await start({ place: marked }, { 'wk-place-v1': { at: marked.at, sent: [], told: '' }, 'wk-log-v1': [early(did(thu, 'thu', { id: 7 }), 1)], 'wk-moves-v1': { [thu]: '2027-01-02', '2027-01-02': thu } }); p = f.p; ({ slid, until } = syncing(f, marked));
+    await until(async () => thu in (await f.saved('wk-marks-v1') || {})); await f.tap('[data-act=log]'); await slid();
+    { const rows = await p.$$eval('.session b.n', a => a.map(x => x.textContent)); ok(rows.length === 2 && rows.includes(week.thu.name) && rows.includes(week.sat.name), 'the log lists what was begun and what the widget marked (' + rows.join('; ') + ')'); }
+    await f.c.close(); }
+
+  // days that trade elsewhere while the days to pick from are open: what they offer is old, so they are put away
+  const other = Store.standIn(); f = await start({ place: other }, { 'wk-place-v1': { at: other.at, sent: [], told: '' } }); p = f.p; ({ slid, until } = syncing(f, other)); await until(() => other.asked.length); await slid();
+  await move(); await Store.write(other, '', { moves: { mapValue: { fields: { '2026-12-30': { stringValue: thu }, [thu]: { stringValue: '2026-12-30' } } } } }, ['moves.`2026-12-30`', `moves.\`${thu}\``]);
+  await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  ok(await until(async () => await p.isHidden('#alt') && await column('thu') === 'Run' && await f.title() === week.wed.name), 'a swap that comes in while the slip is open closes it (' + await f.title() + ')');
+  await f.c.close();
 });
 
 const found = await Promise.all(parts.filter((_, i) => !process.env.PART || +process.env.PART === i + 1).map(async part => { const a = []; try { await part((c, m) => a.push([c, m])); } catch (e) { a.push([false, 'stopped: ' + e.message.split('\n')[0] + ' ' + (e.stack.match(/run\.mjs:\d+/) || '')]); } return a; }));

@@ -1,5 +1,6 @@
-// What a plan of several weeks asks of the app, with no screen in it: which week a date is in, how many reps a share of
-// the best set is, the other ways to do an exercise, and an estimate of the food a week takes. (tests/plan.test.cjs)
+// What a plan of several weeks asks of the app, with no screen in it: which week a date is in, the days of it that
+// traded places, how many reps a share of the best set is, the other ways to do an exercise, and an estimate of the
+// food a week takes. (tests/plan.test.cjs)
 (function (root) {
   'use strict';
   const ORDER = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -15,6 +16,19 @@
     if (i === -1 && sched.before) return { i, of: n, state: 'lead', days: sched.before.days };
     return { i: at, of: n, state: i < 0 ? 'before' : i >= n ? 'after' : 'on', days: i >= n ? {} : sched.weeks[at].days };
   }
+
+  // Days of a week that traded places. `moves` says for a date the date whose workout is done on it (the plan's own
+  // where it says nothing). `dates`: the seven of the week, Monday first. `from`: for a day that has another day's
+  // workout, the weekday that one was planned on. The plan itself is never changed.
+  function moved(days, dates, moves) {
+    const out = {}, from = {};
+    // (a rest day that traded with another rest day holds what it was planned to hold: it did not move)
+    ORDER.forEach((key, i) => { const j = dates.indexOf((moves || {})[dates[i]]), src = j < 0 ? key : ORDER[j]; if (days[src]) out[key] = days[src]; if (src !== key && JSON.stringify(days[src]) !== JSON.stringify(days[key])) from[key] = src; });
+    return { days: out, from };
+  }
+  // The moves once the workouts on the dates `a` and `b` have traded places. A day that is back to its own keeps its
+  // line (the private place has to be told of that too).
+  const swap = (moves, a, b) => ({ ...moves, [a]: moves[b] || b, [b]: moves[a] || a });
 
   // The best set the log has of a block, newest session first. 0: never done.
   function best(log, name) {
@@ -40,6 +54,6 @@
     return { day, week: day * 7, work: to(sum, 50), top: { key: ORDER[most], kcal: to(base + work[most], 50) }, protein: [to(kg * 1.4, 5), to(kg * 2, 5)] };
   }
 
-  const api = { weekAt, best, share, repsFor, swapsFor, food, EXTRA };
+  const api = { weekAt, moved, swap, best, share, repsFor, swapsFor, food, EXTRA };
   if (typeof module !== 'undefined') module.exports = api; else root.Plan = api;
 })(this);

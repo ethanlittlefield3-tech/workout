@@ -48,11 +48,11 @@ test('what is kept of the marks on the phone is looked at again before it is use
 });
 
 test('an empty place has nothing in it yet, and is told apart from one where nothing is marked', async () => {
-  const p = await open(); is.deepEqual(await S.pull(p.at, p.fetch), { none: true, marks: {}, app: {}, first: '', has: [] }); is.deepEqual(await S.entries(p.at, p.fetch), []);
-  await S.push(p.at, { app: { '2026-12-29': 'done 111' }, first: '2026-12-24' }, [], p.fetch); is.deepEqual(await S.pull(p.at, p.fetch), { none: false, marks: {}, app: { '2026-12-29': 'done 111' }, first: '2026-12-24', has: [] });
+  const p = await open(); is.deepEqual(await S.pull(p.at, p.fetch), { none: true, marks: {}, app: {}, moves: {}, first: '', has: [] }); is.deepEqual(await S.entries(p.at, p.fetch), []);
+  await S.push(p.at, { app: { '2026-12-29': 'done 111' }, first: '2026-12-24' }, [], p.fetch); is.deepEqual(await S.pull(p.at, p.fetch), { none: false, marks: {}, app: { '2026-12-29': 'done 111' }, moves: {}, first: '2026-12-24', has: [] });
 });
 test('a log with nothing in it makes the place all the same: the widget cannot be put on the phone before it is there', async () => {
-  const p = await open(); await S.push(p.at, { app: {}, first: '' }, [], p.fetch); is.deepEqual(await S.pull(p.at, p.fetch), { none: false, marks: {}, app: {}, first: '', has: [] });
+  const p = await open(); await S.push(p.at, { app: {}, first: '' }, [], p.fetch); is.deepEqual(await S.pull(p.at, p.fetch), { none: false, marks: {}, app: {}, moves: {}, first: '', has: [] });
 });
 test('the widget sees what the app says of the week, and the app what was marked on the widget, and what it was', async () => {
   const p = await open(), w = widget(p);
@@ -75,6 +75,34 @@ test('a mark on something that is no date, or that is no name, is left out', asy
 test('a copy of the app that knows less does not wipe what another one told', async () => {
   const p = await open(); await S.push(p.at, { app: { '2026-12-29': 'done 1' }, first: '2026-12-24' }, [], p.fetch); await S.push(p.at, { app: { '2026-12-30': 'part 10' }, first: '' }, [], p.fetch);
   is.deepEqual(await widget(p).sees(), { '2026-12-29': 'done 1', '2026-12-30': 'part 10' }); is.equal((await S.pull(p.at, p.fetch)).first, '2026-12-24');
+});
+// (in the week of December 28, 2026: Monday 28, Tuesday 29, Thursday 31)
+const TRADED = { '2026-12-29': '2026-12-31', '2026-12-31': '2026-12-29' };
+test('days that traded places are kept only while every day of the week has one workout', () => {
+  is.deepEqual(S.movesOf(TRADED), TRADED); is.deepEqual(S.movesOf({ '2026-12-31': '2026-12-31', '2026-12-29': '2026-12-29' }), { '2026-12-29': '2026-12-29', '2026-12-31': '2026-12-31' });
+  for (const odd of [null, undefined, 'x', 5, ['2026-12-29'], { someday: '2026-12-29' }, { '2026-99-99': '2026-99-99' }, { '2026-12-29': 7 }, { '2026-12-29': '2026-12-31' }, // one workout twice
+    { '2026-12-29': '2027-01-05', '2027-01-05': '2026-12-29' }]) is.deepEqual(S.movesOf(odd), {}, JSON.stringify(odd)); // two weeks
+});
+test('a week that cannot be right does not take the others with it', () => is.deepEqual(S.movesOf({ ...TRADED, '2027-01-05': '2027-01-07' }), TRADED));
+test('what the place has of them comes in for a week this phone knows nothing of, and only then', () => {
+  const next = { '2027-01-05': '2027-01-07', '2027-01-07': '2027-01-05' };
+  is.deepEqual(S.bothMoves({}, TRADED), TRADED); is.deepEqual(S.bothMoves(next, TRADED), { ...TRADED, ...next }); is.deepEqual(S.bothMoves(TRADED, {}), TRADED);
+  const back = { '2026-12-29': '2026-12-29', '2026-12-31': '2026-12-31' }; // swapped back on this phone: the place still has the old swap
+  is.deepEqual(S.bothMoves(back, TRADED), back);
+  is.deepEqual(S.bothMoves({ '2026-12-28': '2026-12-30', '2026-12-30': '2026-12-28' }, TRADED), { '2026-12-28': '2026-12-30', '2026-12-30': '2026-12-28' });
+});
+test('days that traded places are told to the place and come back, and the widget’s marks are left alone', async () => {
+  const p = await open(), w = widget(p); await w.mark({ '2026-12-30': 'Easy run' });
+  await S.push(p.at, { app: {}, first: '', moves: TRADED }, [], p.fetch); const got = await S.pull(p.at, p.fetch);
+  is.deepEqual(got.moves, TRADED); is.deepEqual(got.marks, { '2026-12-30': 'Easy run' });
+});
+test('a copy of the app that knows of no swap does not wipe the one another told of', async () => {
+  const p = await open(); await S.push(p.at, { app: {}, first: '', moves: TRADED }, [], p.fetch); await S.push(p.at, { app: { '2026-12-28': 'done 1' }, first: '' }, [], p.fetch); await S.push(p.at, { app: {}, first: '', moves: {} }, [], p.fetch);
+  is.deepEqual((await S.pull(p.at, p.fetch)).moves, TRADED);
+});
+test('a swap that was taken back is told anew', async () => {
+  const p = await open(), back = { '2026-12-29': '2026-12-29', '2026-12-31': '2026-12-31' };
+  await S.push(p.at, { app: {}, first: '', moves: TRADED }, [], p.fetch); await S.push(p.at, { app: {}, first: '', moves: back }, [], p.fetch); is.deepEqual((await S.pull(p.at, p.fetch)).moves, back);
 });
 test('a day that is told again is told anew', async () => {
   const p = await open(), say = w => S.push(p.at, { app: { '2026-12-29': w }, first: '2026-12-24' }, [], p.fetch); await say('part 10'); await say('done 11'); is.deepEqual(await widget(p).sees(), { '2026-12-29': 'done 11' });

@@ -89,6 +89,17 @@ main { position: absolute; inset: 0 0 calc(var(--key) + var(--sab)); display: fl
 .face .name .swap svg { width: 24px; height: 24px; }
 
 .whole { white-space: nowrap; }
+/* the same arrows beside a day's name: its workout trades places with another day's */
+.move { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -6px -10px -6px -2px; vertical-align: middle; color: var(--gray); }
+.move svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.move:active { color: var(--ink); }
+.picks { margin-top: 16px; }
+.picks button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 0; text-align: left; border-top: 1.5px solid var(--faint); transition: opacity .2s; }
+.picks li:last-child button { border-bottom: 1.5px solid var(--faint); }
+.picks button:active { opacity: .5; transition-duration: 0s; }
+.picks .w { flex: none; width: 48px; color: var(--gray); }
+.picks .n { flex: 1; min-width: 0; }
+.picks .d { flex: none; font-size: 15px; color: var(--gray); }
 
 #info { overflow-anchor: none; } /* (the script keeps the place: iPhones do not) */
 /* ---- the plan: a bar for every week's longest run, and the week that is chosen ---- */
@@ -231,4 +242,4 @@ body #nk-unzoom { background: var(--tape); color: var(--on); border-bottom-color
   #strip { height: 54px; } .col .stk { display: none; } .col { justify-content: space-between; } #home .band { padding-bottom: 8px; }
   .face .name { font-size: 26px; } .face .last, .face .then { display: none; } .ks button + button::after { top: 12px; bottom: 12px; }
 }
-@media (prefers-reduced-motion: reduce) { #say, .ks, .ks button, .ks button::before, .dig { transition: none; } }
+@media (prefers-reduced-motion: reduce) { #say, .ks, .ks button, .ks button::before, .dig, .picks button { transition: none; } }

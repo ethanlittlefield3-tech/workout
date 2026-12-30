@@ -44,6 +44,7 @@
 
   const Plan = window.Plan, Sync = window.Sync;
   let marks = Sync.marksOf(store.get('wk-marks-v1', {})); // the days that were marked done on the widget, by their date in the plan, each with the name of its session
+  let moves = Sync.movesOf(store.get('wk-moves-v1', {})); // the days that traded places: for a date, the date whose workout is done on it
   let plan = null; // where today is in the plan (Plan.weekAt)
   const unit = () => (SCHED && SCHED.unit) || 'lb';
   const dunit = () => (SCHED && SCHED.distanceUnit) || 'mi';
@@ -122,6 +123,12 @@
     return ORDER.map((k, i) => { const x = new Date(d); x.setDate(d.getDate() + i); return ymd(x); });
   }
 
+  // A week of the plan as this phone has it, with the days that traded places (`from`). `date`: any day of it.
+  function planAt(date) {
+    const at = Plan.weekAt(SCHED, date);
+    return { ...at, ...Plan.moved(at.days, weekDates(at.state === 'before' ? SCHED.start : date), moves) };
+  }
+
   // ---- bars, drawn to scale ----
   // The stretches of work in one block, in seconds from its start; what lies between them is rest.
   function row(steps, bi) {
@@ -162,10 +169,17 @@
   const earliest = dates => dates.reduce((a, d) => (d < a ? d : a), '9');
   const isStretch = e => !!SCHED.restDay && e.name === SCHED.restDay.name; // what a rest day offers: never a session of a workout that is moved to that day later
   function weekNow() { // this week as the log and the widget's marks have it: where it is in the plan, and its days
-    const today = ymd(new Date()), at = Plan.weekAt(SCHED, today), dates = weekDates(at.state === 'before' ? SCHED.start : null), first = earliest([...log.map(e => e.date), ...Object.keys(marks)]);
+    const today = ymd(new Date()), at = planAt(today), dates = weekDates(at.state === 'before' ? SCHED.start : null), first = earliest([...log.map(e => e.date), ...Object.keys(marks)]);
+    // The day a session counts for: the one of its week that it was planned on. One that was only begun goes with its
+    // workout when that day has traded places since.
+    const home = e => {
+      const d = Sync.planned(e), j = dates.indexOf(d), holds = key => (at.days[key] || {}).name === e.name;
+      if (j < 0 || !(d in moves) || e.done || isStretch(e) || holds(ORDER[j])) return d;
+      const k = ORDER.findIndex(holds); return k < 0 ? d : dates[k];
+    };
     return [at, ORDER.map((key, i) => {
       const day = dayOf(key, at.days), what = day.extra || day, date = dates[i], when = date === today ? 0 : date < today ? -1 : 1;
-      const did = log.filter(e => Sync.planned(e) === date && (e.name === what.name || !isStretch(e))), marked = !day.extra && date in marks;
+      const did = log.filter(e => home(e) === date && (e.name === what.name || !isStretch(e))), marked = !day.extra && date in marks;
       // a block is done when any session of this day, this week, has it (one that was finished before the schedule was
       // changed counts for the whole day); no day before the first one ever trained counts as missed
       const same = did.filter(e => e.name === what.name), old = did.some(e => e.done) && !same.length && !day.extra, steps = flatten(what);
@@ -174,10 +188,18 @@
         const x = (e.blocks || [])[j], y = x && x.name === b.name ? x : (e.blocks || []).find(z => z.name === b.name);
         return y && !y.skipped ? doneIn(rows[j], { ...y, whole: e.done }) : 0;
       })))), part = marked ? own.map(() => Infinity) : own; // `own`: by the log alone, which is what the widget is told
-      return { key, day, what, date, when, did: did.find(e => e.done) || did[0], marked, full: same.some(e => e.done), left, rows, own, part, state: part.map(n => (n ? 'done' : left)), steps };
+      return { key, day, what, date, when, did: did.find(e => e.done) || did[0], marked, full: same.some(e => e.done), left, rows, own, part, state: part.map(n => (n ? 'done' : left)), steps, from: at.from[key] };
     })];
   }
   function readWeek() { [plan, week] = weekNow(); }
+
+  // ---- days that trade places ----
+  // A day that is done stays where it is, and so does a rest day that is over and was never anything else.
+  const stays = d => d.marked || (!d.day.extra && d.state.length > 0 && d.state.every(s => s === 'done')) || log.some(e => e.done && !isStretch(e) && Sync.planned(e) === d.date) || (!d.day.blocks.length && d.when < 0 && !d.from);
+  const alike = (a, b) => JSON.stringify([a.day.name, a.day.blocks]) === JSON.stringify([b.day.name, b.day.blocks]);
+  // The days that the workout of day `i` can trade places with.
+  const trades = i => (stays(week[i]) ? [] : week.map((_, k) => k).filter(k => k !== i && !stays(week[k]) && !alike(week[i], week[k])));
+  function saveMoves(all) { moves = all; store.set('wk-moves-v1', moves); }
   function dayLabel(d) {
     const n = d.day.blocks.length, done = d.state.filter(s => s === 'done').length;
     return `${WD[d.key]}${d.when ? '' : ', today'}: ${n ? `${d.day.name}, ${count(n, 'block')}, ${done === n ? 'done' : done ? done + ' done' : d.state[0] === 'miss' ? 'missed' : d.when > 0 ? 'to come' : 'still open'}` : `rest${d.day.extra ? ', with a stretch if you want it' : ''}`}`;
@@ -192,7 +214,7 @@
   // The first day after day `i` that has something to do (and was not done ahead): in this week, or in the plan's next one.
   function soon(i) {
     if (plan.state === 'after') return whichWeek();
-    const then = plan.of > 1 ? (SCHED.weeks[plan.i + 1] || {}).days || {} : plan.days;
+    const then = planAt(ymd(new Date(noon(week[0].date).getTime() + 6048e5))).days; // the days of the week after this one
     for (let j = 1; j < 7; j++) {
       const k = (i + j) % 7, day = i + j < 7 ? week[k].day : dayOf(ORDER[k], then); if (!day.blocks.length || (i + j < 7 && week[k].when > 0 && week[k].state.every(s => s === 'done'))) continue;
       return `${i + j < 7 && !week[k].when ? 'Today' : !week[i].when && j === 1 ? 'Tomorrow' : WD[ORDER[k]]}: ${esc(day.name)}`;
@@ -205,16 +227,18 @@
   const otherWays = name => Plan.swapsFor(SCHED, name);
   function page(d, i) {
     const n = d.day.blocks.length, e = d.did, scale = Math.max(...d.rows.map(r => r.end), 1);
-    let h = `<section class="page" data-day="${d.key}" aria-label="${WD[d.key]}"><div class="leaf"><div class="in"><h1 class="title">${esc(n || d.day.name !== 'Rest' ? d.day.name : 'Rest day')}</h1>`;
+    const title = esc(n || d.day.name !== 'Rest' ? d.day.name : 'Rest day'), move = trades(i).length ? `<button class="move" data-act="move" data-i="${i}" aria-label="Swap ${d.when ? WD[d.key] : 'today'} with another day">${SWAP}</button>` : '';
+    const from = d.from ? `<p class="last">Moved from ${WD[d.from]}</p>` : '';
+    let h = `<section class="page" data-day="${d.key}" aria-label="${WD[d.key]}"><div class="leaf"><div class="in"><h1 class="title">${move ? title.replace(/\S+$/, w => `<span class="whole">${w}`) + move + '</span>' : title}</h1>`;
     const foot = `<p class="last plan">${esc(plan.state === 'after' ? SCHED.name : whichWeek())}</p></div></div></section>`;
     const list = () => '<ol class="blocks">' + d.what.blocks.map((b, j) => {
       const l = lastText(b.name), parts = (b.items || [b]).map(x => x.name), swap = parts.some(otherWays);
       return `<li class="block"><div class="ln"><span class="nm"><b class="n">${esc(b.name)}</b>${swap ? `<button class="swap" data-act="alt" data-day="${d.key}" data-b="${j}" aria-label="Other ways to do ${esc(b.name)}">${SWAP}</button>` : ''}</span><span class="d">${esc(describe(b))}</span></div>${bars(d.rows[j], scale, s => (s.k < d.part[j] ? 'done' : d.left))}${b.items ? `<p class="last">${esc(parts.join(', '))}</p>` : ''}${l ? `<p class="last">${esc(l)}</p>` : ''}</li>`;
     }).join('') + '</ol>';
-    if (!n) return h + `<p class="sub"><span>${soon(i)}</span><span>${dateText(d)}</span></p>`
+    if (!n) return h + `<p class="sub"><span>${soon(i)}</span><span>${dateText(d)}</span></p>` + from
       + (d.day.extra ? `<h2 class="part">${esc(d.what.name)}</h2><p class="sub"><span>${e ? `Done, ${e.mins} min` : `If you want it, ${estimate(d.steps)}`}</span></p>${list()}` : '') + foot;
     const sub = e ? `${e.done || d.marked ? 'Done' : 'Ended early'}${e.date === d.date ? '' : ' ' + WD[DAYS[noon(e.date).getDay()]]}, ${e.mins} min` : d.marked ? 'Done on the widget' : `${count(n, 'block')}, ${lasts(d.day, d.steps)}`;
-    return h + `<p class="sub"><span>${esc(sub)}</span><span>${dateText(d)}</span></p>` + list() + foot;
+    return h + `<p class="sub"><span>${esc(sub)}</span><span>${dateText(d)}</span></p>` + from + list() + foot;
   }
 
   // Draws the week afresh and opens it on day `i` (none: today). Everything after that moves what is already there.
@@ -304,8 +328,9 @@
     return bits.join(', ');
   }
   // The days marked on the widget that have no session here: they count, but nobody knows more of them.
-  function onlyMarked() { return Object.keys(marks).filter(d => !log.some(e => Sync.planned(e) === d && (e.name === marks[d] || !isStretch(e)))); }
-  const planOf = date => (Plan.weekAt(SCHED, date).days || {})[DAYS[noon(date).getDay()]] || {}; // what the plan has on a day
+  // (on a day that traded, a session of another workout may have gone with it: only one of the same name stands for the mark)
+  function onlyMarked() { return Object.keys(marks).filter(d => !log.some(e => Sync.planned(e) === d && (e.name === marks[d] || (!isStretch(e) && !(d in moves))))); }
+  const planOf = date => planAt(date).days[DAYS[noon(date).getDay()]] || {}; // what the plan has on a day
   function drawLog() {
     const all = [...log, ...onlyMarked().map(date => ({ date, name: marks[date], marked: true }))].sort((a, b) => (a.date < b.date) - (a.date > b.date));
     const d = new Date(), y = d.getFullYear(), m = d.getMonth(), done = new Set(all.map(e => e.date));
@@ -376,11 +401,11 @@
   }
   // the part that goes with the week that is shown
   function drawWk() {
-    const W = SCHED.weeks || [{ days: plan.days }], w = W[seen], dates = weekDates(SCHED.weeks && seen ? ymd(new Date(noon(SCHED.start).getTime() + seen * 6048e5)) : SCHED.start);
-    const d = s => { const x = noon(s); return [MONTHS[x.getMonth()].slice(0, 3), x.getDate()]; }, [m1, d1] = d(dates[0]), [m2, d2] = d(dates[6]);
-    const all = ORDER.reduce((a, k) => a + ((w.days[k] || {}).min || 0), 0), f = Plan.food({ ...body, inches: (num(body.ft) || 0) * 12 + (num(body.in) || 0), lb: num(body.lb), age: num(body.age), day: body.day || 'sitting' }, w.days), n = x => x.toLocaleString('en-US');
+    const W = SCHED.weeks || [{ days: SCHED.days }], w = W[seen], dates = weekDates(SCHED.weeks && seen ? ymd(new Date(noon(SCHED.start).getTime() + seen * 6048e5)) : SCHED.start);
+    const d = s => { const x = noon(s); return [MONTHS[x.getMonth()].slice(0, 3), x.getDate()]; }, [m1, d1] = d(dates[0]), [m2, d2] = d(dates[6]), days = Plan.moved(w.days, dates, moves).days;
+    const all = ORDER.reduce((a, k) => a + ((days[k] || {}).min || 0), 0), f = Plan.food({ ...body, inches: (num(body.ft) || 0) * 12 + (num(body.in) || 0), lb: num(body.lb), age: num(body.age), day: body.day || 'sitting' }, days), n = x => x.toLocaleString('en-US');
     $('#wk').innerHTML = `<h1 class="title">Week ${seen + 1} of ${W.length}</h1><p class="sub"><span>${m1} ${d1} to ${m1 === m2 ? '' : m2 + ' '}${d2}</span><span>${hours(all)}</span></p>${w.note ? `<p class="say">${esc(w.note)}</p>` : ''}
-      <ol class="days">${ORDER.map(k => { const x = w.days[k] || {}, long = (x.blocks || []).find(isLong); return `<li class="ln"><span class="w">${WD[k].slice(0, 3)}</span><b class="n">${esc(x.name || 'Rest')}${long ? `, ${miles(long.miles)}` : ''}</b><span class="d">${x.min ? hours(x.min) : ''}</span></li>`; }).join('')}</ol>
+      <ol class="days">${ORDER.map(k => { const x = days[k] || {}, long = (x.blocks || []).find(isLong); return `<li class="ln"><span class="w">${WD[k].slice(0, 3)}</span><b class="n">${esc(x.name || 'Rest')}${long ? `, ${miles(long.miles)}` : ''}</b><span class="d">${x.min ? hours(x.min) : ''}</span></li>`; }).join('')}</ol>
       <h2 class="part" id="food">Food this week</h2>${f ? `<p class="kcal"><b>${n(f.day)}</b> calories a day</p>
       <ol class="days"><li class="ln"><b class="n">The whole week</b><span class="d">${n(f.week)}</span></li><li class="ln"><b class="n">Used by the workouts</b><span class="d">${n(f.work)}</span></li>${f.work ? `<li class="ln"><b class="n">Most on ${WD[f.top.key]}</b><span class="d">${n(f.top.kcal)}</span></li>` : ''}<li class="ln"><b class="n">Protein a day</b><span class="d">${f.protein[0]} to ${f.protein[1]} g</span></li></ol>
       <p class="say">An estimate, and it can be a few hundred off. It counts your body at rest, an ordinary day, this week's workouts and ${Plan.EXTRA} extra a day to build muscle.</p><p class="say">Weigh yourself once a week. Losing two weeks in a row? Eat 200 more a day. Gaining more than a pound a week? Eat 200 less.</p>`
@@ -399,13 +424,31 @@
     play($('#wk'), [{ transform: `translateX(${dir * 28}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: OUT });
   }
 
-  // ---- other ways to do an exercise: a slip of paper out of the bar ----
+  // ---- a slip of paper out of the bar: other ways to do an exercise, or a day to trade with ----
   let slip = null, under = ''; // what is on it, and the keys it covers
   function openAlt(names) {
-    const list = names.map(n => [n.replace(/, (left|right)$/, ''), otherWays(n)]).filter(([n, w], i, a) => w && a.findIndex(x => x[0] === n) === i); if (!list.length || slip) return;
+    const list = names.map(n => [n.replace(/, (left|right)$/, ''), otherWays(n)]).filter(([n, w], i, a) => w && a.findIndex(x => x[0] === n) === i); if (!list.length) return;
+    openSlip('Other ways', list.map(([n, w]) => `<h2 class="part">${esc(n)}</h2><dl>${w.map(([when, what]) => `<dt>${esc(when)}</dt><dd>${esc(what)}</dd>`).join('')}</dl>`).join(''));
+  }
+  // The other days of the week that the workout of day `i` can trade places with.
+  function openMove(i) {
+    const to = trades(i), d = week[i]; if (!to.length) return;
+    const note = o => (o.from === d.key && d.from === o.key ? 'puts it back' : !o.day.blocks.length ? '' : o.state.includes('done') ? 'started' : o.left === 'miss' ? 'missed' : '');
+    openSlip('Swap days', `<h2 class="part">Swap ${d.when ? WD[d.key] : 'today'} with</h2><ol class="picks">${to.map(k => { const o = week[k]; return `<li><button data-act="trade" data-i="${i}" data-k="${k}"><span class="w">${o.when ? WD[o.key].slice(0, 3) : 'Today'}</span><b class="n">${esc(o.day.blocks.length ? o.day.name : 'Rest')}</b><span class="d">${note(o)}</span></button></li>`; }).join('')}</ol>`);
+  }
+  // The workouts of two days trade places: the week is drawn again, and the two columns are inked in.
+  function trade(i, k) {
+    const ok = trades(i).includes(k); closeAlt(); if (!ok) return;
+    saveMoves(Sync.movesOf(Plan.swap(moves, week[i].date, week[k].date))); drawWeek(i); sync();
+    if (still.matches) return;
+    for (const j of [i, k]) for (const c of [cols[j], flip.children[j]]) c.querySelectorAll('.stk i').forEach((b, n) => play(b, [{ transform: 'scaleX(0)' }, { transform: 'none' }], { duration: 420, delay: 120 + n * 30, easing: OUT }));
+    play(leaves[i].firstElementChild, [{ transform: 'translateY(12px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, delay: 80, easing: OUT });
+  }
+  function openSlip(label, inner) {
+    if (slip) return;
     slip = $('#alt'); under = view === 'run' ? 'run' : 'home';
     const bar = keys.offsetHeight, h = $('.ks.on').offsetHeight;
-    slip.innerHTML = `<div class="veil" data-act="shut"></div><section class="slip" role="dialog" aria-label="Other ways"><div class="in">${list.map(([n, w]) => `<h2 class="part">${esc(n)}</h2><dl>${w.map(([when, what]) => `<dt>${esc(when)}</dt><dd>${esc(what)}</dd>`).join('')}</dl>`).join('')}</div></section>`;
+    slip.innerHTML = `<div class="veil" data-act="shut"></div><section class="slip" role="dialog" aria-label="${label}"><div class="in">${inner}</div></section>`;
     slip.style.bottom = bar + 'px'; $('#k-alt button').style.height = h + 'px'; slip.hidden = false; showKeys('alt');
     { const p = slip.lastChild; p.classList.toggle('long', p.scrollHeight > p.clientHeight + 1); }
     if (still.matches) return;
@@ -727,7 +770,15 @@
   const ask = (url, o) => { const c = new AbortController(); setTimeout(() => c.abort(), 15000); return fetch(url, { cache: 'no-store', signal: c.signal, ...o }); }; // (all of the answer has to be there by then)
   const refused = e => /^HTTP 40[0134]/.test(e.message), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   const savePlace = () => store.set('wk-place-v1', shared), ids = () => [...new Set(log.map(e => e.id))].sort((a, b) => a - b);
-  const mine = () => ({ app: Sync.board(weekNow()[1].filter(d => !d.day.extra).map(d => ({ date: d.date, part: d.own, full: d.full }))), first: log.length ? earliest(log.map(e => e.date)) : '' });
+  // The swapped weeks from this one on, every day of them: what the place still has of an older swap in such a week goes.
+  const ahead = () => { const monday = weekDates()[0]; return Object.fromEntries(Object.keys(moves).filter(d => d >= monday).flatMap(weekDates).map(d => [d, moves[d] || d])); };
+  // This week as the widget is told of it. A day that traded and has nothing done, a rest day too, may still have at the
+  // place what was done of the workout it had before: that is taken back in the same write as the swap.
+  function mine() {
+    const [, days] = weekNow(), app = Sync.board(days.filter(d => !d.day.extra).map(d => ({ date: d.date, part: d.own, full: d.full })));
+    if (log.some(e => !isStretch(e) && days.some(d => d.date === Sync.planned(e)))) for (const d of days) if (d.date in moves && d.own.length && !(d.date in app)) app[d.date] = 'part ' + '0'.repeat(d.own.length);
+    return { app, first: log.length ? earliest(log.map(e => e.date)) : '', moves: ahead() };
+  }
   // Tells the place of this week, and of the sessions that it does not have. `listed`: those that are on its list.
   async function tell(listed, w = mine()) {
     const all = ids(), news = log.filter(e => !shared.sent.includes(e.id));
@@ -741,11 +792,12 @@
   // what the place lacks is told again.
   async function meet(joining) {
     if (!joining && (log.some(e => !shared.sent.includes(e.id)) || JSON.stringify(mine()) !== shared.told)) await tell(shared.sent).catch(e => { if (!refused(e)) throw e; }); // (maybe refused only because it has one of the sessions in another form)
-    const got = await Sync.pull(shared.at, ask);
+    const got = await Sync.pull(shared.at, ask), both = Sync.bothMoves(moves, got.moves);
+    if (!same(both, moves)) { saveMoves(both); if (slip && slip.querySelector('.picks')) closeAlt(); fresh(); } // (days that traded elsewhere: what the slip offers is old)
     if (got.none || !same(got.has, ids())) { const there = await Sync.entries(shared.at, ask); if (take(there)) fresh(); shared.sent = there.map(e => e.id); }
     const w = mine(); // (a day that was begun and has another workout since: what was said of it holds no more)
     for (const d of weekNow()[1]) if (!d.day.extra && d.date in got.app && !(d.date in w.app) && log.some(e => Sync.planned(e) === d.date)) w.app[d.date] = 'part ' + '0'.repeat(d.own.length);
-    if (got.none || ids().some(id => !got.has.includes(id)) || (w.first && w.first !== got.first) || Object.keys(w.app).some(d => w.app[d] !== got.app[d])) await tell(got.has, w);
+    if (got.none || ids().some(id => !got.has.includes(id)) || (w.first && w.first !== got.first) || Object.keys(w.app).some(d => w.app[d] !== got.app[d]) || Object.keys(w.moves).some(d => w.moves[d] !== got.moves[d])) await tell(got.has, w);
     Object.assign(shared, { told: JSON.stringify(mine()), on: now(), no: false }); savePlace();
     if (!same(got.marks, marks)) { marks = got.marks; store.set('wk-marks-v1', marks); fresh(); }
   }
@@ -813,7 +865,8 @@
     if (run && view === 'run') { initAudio(); keepAwake(true); } // a phone gives a beep and a screen that stays on only to a tap
   });
   function press(act, el) {
-    if (slip) { if (act === 'shut' && !tooSoon()) closeAlt(); }
+    if (slip) { if (tooSoon()) return; if (act === 'shut') closeAlt(); else if (act === 'trade') trade(+el.dataset.i, +el.dataset.k); }
+    else if (act === 'move') openMove(+el.dataset.i);
     else if (act === 'alt') openAlt(el.dataset.name ? [el.dataset.name] : (b => (b.items || [b]).map(x => x.name))(week[ORDER.indexOf(el.dataset.day)].what.blocks[+el.dataset.b]));
     else if (act === 'day') { if (performance.now() - dropped > 300) goTo(ORDER.indexOf(el.dataset.day)); }
     else if (act === 'wk') showWk(+el.dataset.i);

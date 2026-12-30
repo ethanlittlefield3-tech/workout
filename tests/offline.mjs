@@ -101,7 +101,8 @@ const first = fs.mkdtempSync(path.join(os.tmpdir(), 'workout-first-')), v3 = pub
 for (const f of ['nozoom.js', 'icon.svg', 'icon-180.png', 'manifest.webmanifest', 'fonts']) fs.cpSync(at(f), path.join(first, f), { recursive: true });
 for (const f of ['index.html', 'app.js', 'style.css', 'sw.js']) fs.cpSync(path.join(repo, 'first', f), path.join(first, f));
 fs.cpSync(path.join(repo, 'first/oxanium.woff2'), path.join(first, 'fonts/oxanium.woff2'));
-fs.cpSync(path.join(repo, 'tests/sample.json'), path.join(first, 'schedule.json')); // (one repeating week: the plan's twelve weeks are news to it)
+// (one repeating week: the plan's twelve weeks are news to it; no day of it rests, as the first version shows no Start to look for on a rest day)
+{ const week = JSON.parse(fs.readFileSync(path.join(repo, 'tests/sample.json'), 'utf8')); for (const k of Object.keys(week.days)) if (!week.days[k].blocks?.length) week.days[k] = week.days.mon; fs.writeFileSync(path.join(first, 'schedule.json'), JSON.stringify(week)); }
 const move = async ({ wait = {}, stale = [] }) => { // wait: files that take long, in ms; stale: old ones GitHub still hands out
   let moved = false; const said = [];
   const s2 = http.createServer((q, s) => { const f = asks(q); setTimeout(() => send(moved && !stale.includes(f) ? site : first, f, s), moved ? wait[f] || 0 : 0); }); await new Promise(r => s2.listen(0, r));

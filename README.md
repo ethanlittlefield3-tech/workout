@@ -12,6 +12,7 @@ Live: https://ethanlittlefield3-tech.github.io/workout/ (on an iPhone: open in S
 ## The screens
 
 - **The week.** The first screen. Seven columns, a bar for every block: solid is done, hollow is open (gray: missed), pale is to come, a dash is rest. The block of ink stands on the day that is shown. Tap a day, swipe the page, or pull the ink along. Under it the day's blocks, their bars drawn to scale: work is a bar, rest the gap. Any day can be started. The week follows the date; before the plan starts it is the first one, or the days that lead up to it (`before`). A rest day has a stretch for whoever wants it: it is never owed, so it never shows as missed. The two arrows beside an exercise open other ways to do it, also during a session. A session that was left open comes back paused, its clock as if the app had never been closed.
+- **Swapping days.** The two arrows beside a day's name trade its workout with another day of the same week: a run today instead of strength, and strength where the run was. A rest day trades like any other. A day that is done stays where it is, and so does a rest day that is over. The plan is not changed, only this week (`wk-moves-v1`), and the two swapped again puts both back. The arrows are not there when no day can be traded.
 - **A session.** Ink rises while a timed block runs and has filled the screen when the time is up. A rest starts green and drains. Sets ask for weight and reps: + and − count (held down they keep counting), a tap on the number types it.
 - **The log.** The month, the sessions, Copy log and Send log, and the sync with the widget.
 - **Info.** A bar for every week's longest run, and for the week that is chosen its days, its note and the food it takes. That is an estimate from weight, height, age and sex, typed in once and kept in the phone's browser (`wk-body-v1`): these numbers are in no log that is sent. Under it, what is good to know.
@@ -27,6 +28,7 @@ What is there is one document, `workout/<name>`, and the log under it:
 | `app` | the app | what the log says of a day, by its date: `done 1101` (a finished session) or `part 1000` (one that was ended early), a digit for each block; `part 0000` takes it back when the day has got another workout since. Only the days of the week at hand are written, the ones before stay |
 | `first` | the app | the date of the first session, so that no day before it counts as missed |
 | `has` | the app | the ids of the sessions in `log/`: a phone sees by it that another one added some, or that the place was emptied |
+| `moves` | the app | days of a week that traded places: for a date, the date whose workout is done on it (a date that names itself was swapped back). A week counts only while each of its workouts is on one day. A phone takes it for a week it knows nothing of, and the widget shows the week by it |
 | `widget` | the widget | for a date that was marked done on it the name of that day's session, `false` once that was undone |
 | `log/<id>` | the app | one session, as JSON in the field `entry`. Once there it is never changed |
 

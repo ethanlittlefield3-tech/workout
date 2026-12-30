@@ -27,6 +27,27 @@ test('those workouts are half an hour or so, with nothing to lift, and easier th
   const ran = days.map(rounds).filter(Boolean), first = Object.values(S.weeks[0].days).map(d => rounds({ blocks: [], ...d })).find(Boolean);
   is.ok(ran.length && ran.every((r, i) => r < first && (!i || r > ran[i - 1])), ran + ' before ' + first);
 });
+const WEEK = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'], names = d => ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map(k => (d[k] || {}).name || (d[k] ? 'rest' : '-'));
+test('two days of a week trade workouts, and the plan itself stays as it is', () => {
+  const days = S.weeks[0].days, was = JSON.stringify(days), m = P.swap({}, WEEK[1], WEEK[3]), got = P.moved(days, WEEK, m);
+  is.equal(got.days.tue, days.thu); is.equal(got.days.thu, days.tue); is.equal(got.days.wed, days.wed); is.deepEqual(got.from, { tue: 'thu', thu: 'tue' }); is.equal(JSON.stringify(days), was);
+});
+test('a rest day trades like any other', () => { const days = S.weeks[0].days, got = P.moved(days, WEEK, P.swap({}, WEEK[0], WEEK[1])); is.equal(got.days.mon, days.tue); is.equal(got.days.tue.rest, true); });
+test('swapping the same two again puts both back', () => {
+  const days = S.weeks[0].days, got = P.moved(days, WEEK, P.swap(P.swap({}, WEEK[1], WEEK[3]), WEEK[1], WEEK[3]));
+  is.deepEqual(got.days, days); is.deepEqual(got.from, {});
+});
+test('after any number of swaps every workout of the week is still there, once', () => {
+  const days = S.weeks[0].days; let m = {};
+  for (const [a, b] of [[1, 3], [3, 5], [0, 1], [6, 2], [5, 0], [1, 1]]) m = P.swap(m, WEEK[a], WEEK[b]);
+  is.deepEqual(names(P.moved(days, WEEK, m).days).sort(), names(days).sort());
+});
+test('a swap in one week changes no other week', () => { const next = WEEK.map(d => new Date(Date.parse(d) + 6048e5).toISOString().slice(0, 10)); is.deepEqual(P.moved(S.weeks[1].days, next, P.swap({}, WEEK[1], WEEK[3])), { days: S.weeks[1].days, from: {} }); });
+test('a rest day that is a rest day after two swaps does not say that it moved', () => {
+  const next = WEEK.map(d => new Date(Date.parse(d) + 6048e5).toISOString().slice(0, 10)), days = S.weeks[1].days; // (week 2 rests on Saturday and Sunday)
+  const got = P.moved(days, next, P.swap(P.swap({}, next[0], next[5]), next[5], next[6]));
+  is.deepEqual(names(got.days), ['rest', 'Upper body and core', 'Easy run', 'Strength', 'Long run', 'rest', 'Legs and jumps'].map(n => (n === 'rest' ? 'Rest' : n))); is.deepEqual(got.from, { mon: 'sat', sun: 'mon' });
+});
 test('a file with one repeating week still works', () => is.equal(P.weekAt({ days: { mon: {} } }, '2030-01-01').state, 'on'));
 test('race day is in the plan on March 21', () => is.equal(P.weekAt(S, '2027-03-21').days.sun.blocks[1].miles, 13.1));
 test('every week has a rest day, and its stretch takes about 8 minutes', () => {
